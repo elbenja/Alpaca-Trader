@@ -155,8 +155,8 @@ class HeadAdvisor:
                 lines.append(
                     "NOTE: This ticker was added to today's first-cycle candidates "
                     "BECAUSE of a qualifying Form 4 insider buy — it did NOT pass the "
-                    "momentum pre-filter. Treat the insider buy as the primary thesis; "
-                    "momentum/RSI above may be weak or neutral."
+                    "intraday momentum pre-filter. Its daily trend does pass. The insider "
+                    "buy supports a case that stands on its own; it is never the thesis."
                 )
             form4_block = "\n".join(lines) + "\n"
 

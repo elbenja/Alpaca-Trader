@@ -59,6 +59,7 @@ def broker(monkeypatch, tmp_path):
     monkeypatch.setattr(trade_executor, "TRADES_FILE", str(tmp_path / "trades.json"))
     monkeypatch.setattr(trade_executor, "time", MagicMock(), raising=False)  # no real sleeps
     monkeypatch.setattr(trade_executor, "get_atr", lambda symbol: None)      # no market data
+    monkeypatch.setattr(trade_executor, "buy_blocked", lambda symbol: "")    # trend passes
     monkeypatch.setattr(trade_executor, "get_account", lambda: {"equity": "100000"})
     monkeypatch.setattr(trade_executor, "get_positions", lambda: [])
     monkeypatch.setattr(trade_executor, "DRY_RUN", False, raising=False)     # fake broker only

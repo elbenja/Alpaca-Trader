@@ -20,6 +20,7 @@ from config import (
 )
 from market_data import get_account, get_atr, get_positions
 from sizing import starter_shares
+from trend import buy_blocked
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,9 @@ class TradeExecutor:
         if side == "sell":
             return self._execute_sell(symbol, qty, entry_price, reasoning, rule)
 
-        qty, refused = self._size_buy(symbol, qty, entry_price)
+        refused = buy_blocked(symbol)
+        if not refused:
+            qty, refused = self._size_buy(symbol, qty, entry_price)
         if refused:
             logger.warning(f"Buy refused for {symbol}: {refused}")
             return {"status": "error", "symbol": symbol, "reason": refused}

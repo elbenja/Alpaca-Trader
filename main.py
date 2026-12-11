@@ -27,6 +27,7 @@ from market_data import (
 )
 from trade_executor import TradeExecutor
 from holdings_review import run_holdings_review
+from trend import buy_blocked
 from daily_summary import run_daily_summary
 from form4_fetcher import get_qualifying_form4_buys
 
@@ -207,6 +208,16 @@ class WealthAdvisorBot:
                     forced = build_force_added_candidates(extra)
                     forced_symbols = {c["symbol"] for c in forced}
                     candidates = candidates + forced
+
+            # Step 2c: Drop names the rules won't buy, before paying for advisors
+            buyable = []
+            for candidate in candidates:
+                blocked = buy_blocked(candidate["symbol"])
+                if blocked:
+                    logger.info(f"   {candidate['symbol']}: skipped, {blocked}")
+                else:
+                    buyable.append(candidate)
+            candidates = buyable
 
             if not candidates:
                 logger.info("   No candidates met criteria, skipping cycle")
