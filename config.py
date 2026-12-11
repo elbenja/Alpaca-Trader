@@ -33,6 +33,9 @@ OPENAI_TEMPERATURE = 0.3  # Low for consistent, analytical responses
 # Trading Parameters
 # =============================================================================
 
+# When True, orders are logged but never sent to Alpaca
+DRY_RUN = True
+
 # Risk management (Aggressive profile)
 RISK_PER_TRADE = 0.075       # 7.5% of buying power per trade
 STOP_LOSS_PCT = 0.02         # 2% stop loss

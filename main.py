@@ -285,9 +285,10 @@ class WealthAdvisorBot:
         )
 
         if result.get("status") == "success":
+            shares = result["qty"]  # a sell is capped at the shares held
             logger.info(f"✅ Trade executed: {side.upper()} {shares} {symbol}")
             order_id = result.get("order_id")
-            if opinions and order_id:
+            if side == "buy" and opinions and order_id:
                 append_performance_entry(
                     order_id=order_id,
                     symbol=symbol,
@@ -297,11 +298,11 @@ class WealthAdvisorBot:
                     entry_date=datetime.now(self.tz).date().isoformat(),
                     advisor_votes=opinions,
                 )
-            elif opinions:
+            elif side == "buy" and opinions:
                 logger.warning(
                     f"Order placed but order_id missing — skipping performance entry for {symbol}"
                 )
-        else:
+        elif result.get("status") != "dry_run":
             logger.error(f"❌ Trade failed: {result.get('reason')}")
 
     def run_daily_close(self):
