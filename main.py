@@ -340,11 +340,7 @@ class WealthAdvisorBot:
         logger.info("=" * 70)
 
         try:
-            account = get_account()
-            positions = get_positions()
-            portfolio_snapshot = build_portfolio_context(account, positions)
-
-            summary_path = run_daily_summary(portfolio_snapshot)
+            summary_path = run_daily_summary()
             if summary_path:
                 logger.info(f"✅ Daily summary saved: {summary_path}")
             else:
