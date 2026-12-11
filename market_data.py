@@ -11,7 +11,7 @@ import requests
 from config import (
     ALPACA_BASE_URL, ALPACA_DATA_URL, ALPACA_HEADERS,
     RSI_PERIOD, RSI_THRESHOLD, MOMENTUM_LOOKBACK, MOMENTUM_MIN_PCT,
-    MIN_VOLUME, MAX_POSITIONS, SECTOR_MAP, ATR_PERIOD,
+    MAX_POSITIONS, SECTOR_MAP, ATR_PERIOD,
 )
 from sizing import room_to_invest
 
@@ -51,7 +51,7 @@ def _regular_hours(bar: dict) -> bool:
 def get_bars(symbols: list, limit: int = 50, timeframe: str = "15Min") -> dict:
     """
     The latest `limit` regular-hours bars for each symbol, oldest first, from
-    Alpaca's default feed (delayed SIP). Returns dict of {symbol: [bars]}.
+    the delayed SIP feed. Returns dict of {symbol: [bars]}.
     """
     bars_data = {}
     # Without a start Alpaca begins at midnight and the limit cuts the day off
@@ -63,7 +63,8 @@ def get_bars(symbols: list, limit: int = 50, timeframe: str = "15Min") -> dict:
             resp = requests.get(
                 f"{ALPACA_DATA_URL}/v2/stocks/{symbol}/bars",
                 headers=ALPACA_HEADERS,
-                params={"timeframe": timeframe, "start": start, "sort": "desc", "limit": 1000},
+                params={"timeframe": timeframe, "start": start, "sort": "desc", "limit": 1000,
+                        "feed": "sip"},
             )
             resp.raise_for_status()
             newest_first = resp.json().get("bars") or []   # null on closed days
@@ -150,10 +151,8 @@ def get_momentum_candidates(bars_data: dict) -> list:
             if len(bars) < 20:
                 continue
 
-            # Volume filter
+            # Shown to the advisors; liquidity is judged on daily volume (buy_rules.py)
             avg_volume = sum(bar["v"] for bar in bars[-5:]) / 5
-            if avg_volume < MIN_VOLUME:
-                continue
 
             # RSI
             rsi = calculate_rsi(bars)

@@ -17,7 +17,8 @@ SESSIONS = [f"2026-12-{d}" for d in (11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 28)
 
 def bars(closes, last=date(2026, 12, 10)):
     n = len(closes)
-    return [{"t": (last - timedelta(days=n - 1 - i)).isoformat() + "T05:00:00Z", "c": c}
+    return [{"t": (last - timedelta(days=n - 1 - i)).isoformat() + "T05:00:00Z", "c": c,
+             "v": 5e6}
             for i, c in enumerate(closes)]
 
 

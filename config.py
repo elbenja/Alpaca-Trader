@@ -63,7 +63,7 @@ MAX_NAME_PCT = 0.15          # Cut a holding back to this share of equity...
 NAME_CAP_SLACK = 0.01        # ...once it is this far over
 
 # Volume filter
-MIN_VOLUME = 1_000_000       # Only trade stocks with 1M+ avg volume
+MIN_VOLUME = 1_000_000       # 20-session average daily volume, shares (SIP)
 
 # Momentum thresholds (used for pre-filtering before sending to advisors)
 RSI_PERIOD = 14

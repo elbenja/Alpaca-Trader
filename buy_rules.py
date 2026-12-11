@@ -4,10 +4,10 @@ Buy rules — what must be true before anything is bought, whatever the advisors
 
 import logging
 
-from config import EARNINGS_BLACKOUT
+from config import EARNINGS_BLACKOUT, MIN_VOLUME
 from market_context import get_vix, next_earnings
 from market_data import get_daily_bars
-from trend import daily_facts, has_history, trend_failure
+from trend import average, daily_facts, has_history, trend_failure
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +20,10 @@ def buy_blocked(symbol: str) -> str:
     failure = trend_failure([b["c"] for b in bars], [b["c"] for b in spy_bars])
     if failure:
         return failure
+    volume = average([b["v"] for b in bars], 20)
+    if volume < MIN_VOLUME:
+        return (f"average daily volume {volume:,.0f} shares (20 sessions, SIP) "
+                f"is below {MIN_VOLUME:,}")
 
     try:
         vix, day = get_vix()

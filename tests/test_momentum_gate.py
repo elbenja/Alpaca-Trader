@@ -18,7 +18,8 @@ TODAY = date(2026, 12, 10)
 
 def bars(closes, last=TODAY):
     n = len(closes)
-    return [{"t": (last - timedelta(days=n - 1 - i)).isoformat() + "T05:00:00Z", "c": c}
+    return [{"t": (last - timedelta(days=n - 1 - i)).isoformat() + "T05:00:00Z", "c": c,
+             "v": 5e6}
             for i, c in enumerate(closes)]
 
 
