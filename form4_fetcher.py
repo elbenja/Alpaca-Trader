@@ -40,26 +40,40 @@ USER_AGENT = (
 )
 
 
-def get_sp500_tickers(force_refresh: bool = False) -> set:
+def get_sp500_sectors(force_refresh: bool = False) -> dict:
     """
-    Return the current S&P 500 tickers as a set. Cached locally for 7 days.
-    Tickers are normalized to use '.' as separator (e.g., BRK.B, not BRK-B).
+    {ticker: [GICS sector, GICS sub-industry]} for the current S&P 500, from
+    Wikipedia. Cached locally for 7 days; an older cache is used if the fetch fails.
+    Tickers use '.' as separator (e.g., BRK.B, not BRK-B).
     """
     if not force_refresh and _sp500_cache_is_fresh():
         try:
             with open(SP500_CACHE_PATH, "r") as f:
-                return set(json.load(f)["tickers"])
+                return json.load(f)["sectors"]
         except Exception as e:
             logger.warning(f"S&P 500 cache read failed, refetching: {e}")
 
-    tickers = _fetch_sp500_from_wikipedia()
-    if tickers:
+    sectors = _fetch_sp500_from_wikipedia()
+    if not sectors:
         try:
-            with open(SP500_CACHE_PATH, "w") as f:
-                json.dump({"tickers": sorted(tickers), "fetched_at": datetime.now(timezone.utc).isoformat()}, f)
-        except Exception as e:
-            logger.warning(f"S&P 500 cache write failed: {e}")
-    return tickers
+            with open(SP500_CACHE_PATH, "r") as f:
+                sectors = json.load(f)["sectors"]
+            logger.warning("Using the previous S&P 500 list")
+        except Exception:
+            pass
+        return sectors
+    try:
+        with open(SP500_CACHE_PATH, "w") as f:
+            json.dump({"tickers": sorted(sectors), "sectors": sectors,
+                       "fetched_at": datetime.now(timezone.utc).isoformat()}, f)
+    except Exception as e:
+        logger.warning(f"S&P 500 cache write failed: {e}")
+    return sectors
+
+
+def get_sp500_tickers(force_refresh: bool = False) -> set:
+    """Return the current S&P 500 tickers as a set."""
+    return set(get_sp500_sectors(force_refresh))
 
 
 def _sp500_cache_is_fresh() -> bool:
@@ -69,7 +83,7 @@ def _sp500_cache_is_fresh() -> bool:
     return age_seconds < SP500_CACHE_TTL_DAYS * 86400
 
 
-def _fetch_sp500_from_wikipedia() -> set:
+def _fetch_sp500_from_wikipedia() -> dict:
     try:
         resp = requests.get(WIKIPEDIA_SP500_URL, headers={"User-Agent": USER_AGENT}, timeout=15)
         resp.raise_for_status()
@@ -77,20 +91,21 @@ def _fetch_sp500_from_wikipedia() -> set:
         table = soup.find("table", {"id": "constituents"})
         if not table:
             logger.error("S&P 500 constituents table not found on Wikipedia")
-            return set()
-        tickers = set()
+            return {}
+        sectors = {}
         for row in table.find_all("tr")[1:]:
             cells = row.find_all("td")
-            if not cells:
+            if len(cells) < 4:
                 continue
-            raw = cells[0].get_text(strip=True)
+            # Columns: Symbol, Security, GICS Sector, GICS Sub-Industry, ...
             # Wikipedia uses BRK.B form already; Alpaca also uses BRK.B
-            tickers.add(raw)
-        logger.info(f"Fetched {len(tickers)} S&P 500 tickers from Wikipedia")
-        return tickers
+            raw = cells[0].get_text(strip=True)
+            sectors[raw] = [cells[2].get_text(strip=True), cells[3].get_text(strip=True)]
+        logger.info(f"Fetched {len(sectors)} S&P 500 tickers from Wikipedia")
+        return sectors
     except Exception as e:
         logger.error(f"Failed to fetch S&P 500 list from Wikipedia: {e}")
-        return set()
+        return {}
 
 
 def fetch_insider_purchases(lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> list:

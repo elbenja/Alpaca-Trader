@@ -11,8 +11,9 @@ import requests
 from config import (
     ALPACA_BASE_URL, ALPACA_DATA_URL, ALPACA_HEADERS,
     RSI_PERIOD, RSI_THRESHOLD, MOMENTUM_LOOKBACK, MOMENTUM_MIN_PCT,
-    MAX_POSITIONS, SECTOR_MAP, ATR_PERIOD,
+    MAX_POSITIONS, ATR_PERIOD,
 )
+from sectors import sector_of
 from sizing import room_to_invest
 
 logger = logging.getLogger(__name__)
@@ -173,7 +174,7 @@ def get_momentum_candidates(bars_data: dict) -> list:
                     "momentum": price_momentum * 100,
                     "volume": avg_volume,
                     "bars": bars,  # Include raw bars for advisors
-                    "sector": SECTOR_MAP.get(symbol, "Unknown"),
+                    "sector": sector_of(symbol),
                 })
         except Exception as e:
             logger.warning(f"Pre-filter: {symbol} skipped, bad bars: {e!r}")
@@ -221,7 +222,7 @@ def build_force_added_candidates(tickers: list, timeframe: str = "15Min") -> lis
                 "momentum": price_momentum * 100,
                 "volume": avg_volume,
                 "bars": bars,
-                "sector": SECTOR_MAP.get(symbol, "Unknown"),
+                "sector": sector_of(symbol),
                 "force_added_reason": "form4_insider_buy",
             })
         except Exception as e:
@@ -242,7 +243,7 @@ def build_portfolio_context(account: dict, positions: list) -> dict:
     sector_exposure = {}
     for pos in positions:
         symbol = pos["symbol"]
-        sector = SECTOR_MAP.get(symbol, "Unknown")
+        sector = sector_of(symbol)
         market_value = abs(float(pos.get("market_value", 0)))
         sector_exposure[sector] = sector_exposure.get(sector, 0) + market_value
 

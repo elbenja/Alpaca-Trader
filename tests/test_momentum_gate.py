@@ -108,7 +108,10 @@ def test_dry_run_is_refused_too(broker, market, monkeypatch):
     assert trade("buy")["status"] == "error"
 
 
-def test_strong_name_is_bought(broker):
+def test_strong_name_is_bought(broker, monkeypatch):
+    import sectors
+    monkeypatch.setattr(sectors, "get_sp500_sectors",
+                        lambda: {"LEN": ["Consumer Discretionary", "Homebuilding"]})
     assert trade("buy")["status"] == "success"
     assert len(broker.posts) == 1
 

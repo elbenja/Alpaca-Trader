@@ -56,9 +56,10 @@ def test_sector_stops_at_40_percent():
     assert qty == 0 and "Semiconductors" in reason
 
 
-def test_names_without_a_sector_share_one_cap():
-    qty, reason = size("UBER", positions=[pos("AON", 32_600)])
-    assert qty == 0 and "Unknown" in reason
+def test_a_name_without_a_known_sector_is_not_bought():
+    """Defect 10: "Unknown" was one shared bucket; now it is a refusal."""
+    qty, reason = size("UBER", positions=[pos("AON", 1_000)])
+    assert qty == 0 and "sector of UBER is unknown" in reason
 
 
 def test_no_eleventh_position():

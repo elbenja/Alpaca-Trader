@@ -30,7 +30,8 @@ SECTOR_ETFS = {
     "Technology": "XLK", "Semiconductors": "SMH", "Financials": "XLF",
     "Healthcare": "XLV", "Consumer Discretionary": "XLY",
     "Consumer Staples": "XLP", "Communication Services": "XLC",
-    "Industrials": "XLI",
+    "Industrials": "XLI", "Energy": "XLE", "Materials": "XLB",
+    "Utilities": "XLU", "Real Estate": "XLRE",
 }
 
 

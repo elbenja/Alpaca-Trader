@@ -7,18 +7,14 @@ from config import (
     MAX_POSITIONS,
     MAX_SECTOR_PCT,
     MIN_CASH_PCT,
-    SECTOR_MAP,
     STARTER_PCT,
 )
+from sectors import sector_of
 
 
 def _value(position: dict) -> float:
     """Size of a position in dollars. A short uses up room like a long."""
     return abs(float(position["market_value"]))
-
-
-def _sector(symbol: str) -> str:
-    return SECTOR_MAP.get(symbol, "Unknown")
 
 
 def room_to_invest(equity: float, positions: list) -> float:
@@ -34,8 +30,8 @@ def starter_shares(symbol: str, price: float, equity: float, positions: list) ->
     starter = equity * STARTER_PCT
     qty = int(starter / price)
     cost = qty * price
-    sector = _sector(symbol)
-    in_sector = sum(_value(p) for p in positions if _sector(p["symbol"]) == sector)
+    sector = sector_of(symbol)
+    in_sector = sum(_value(p) for p in positions if sector_of(p["symbol"]) == sector)
     room = room_to_invest(equity, positions)
 
     if any(p["symbol"] == symbol for p in positions):
@@ -46,6 +42,8 @@ def starter_shares(symbol: str, price: float, equity: float, positions: list) ->
         return 0, f"one share costs more than a starter (${starter:,.0f})"
     if cost > room:
         return 0, f"not enough cash: ${cost:,.0f} needed, ${room:,.0f} left to invest"
+    if sector == "Unknown":
+        return 0, f"sector of {symbol} is unknown"
     if in_sector + cost > equity * MAX_SECTOR_PCT:
         return 0, f"{sector} would be over {MAX_SECTOR_PCT:.0%} of equity"
     return qty, ""
