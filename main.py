@@ -260,6 +260,9 @@ class WealthAdvisorBot:
         except Exception as e:
             logger.error(f"❌ Cycle failed: {e}", exc_info=True)
 
+        finally:
+            self.executor.reconcile_stops()
+
     def _execute_decision(self, decision: dict, stock_data: dict, opinions: list = None):
         """Execute a trade decision from Head Advisor."""
         symbol = decision.get("symbol")

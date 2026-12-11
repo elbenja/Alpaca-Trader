@@ -58,6 +58,7 @@ def broker(monkeypatch, tmp_path):
     monkeypatch.setattr(trade_executor, "requests", fake)
     monkeypatch.setattr(trade_executor, "TRADES_FILE", str(tmp_path / "trades.json"))
     monkeypatch.setattr(trade_executor, "time", MagicMock(), raising=False)  # no real sleeps
+    monkeypatch.setattr(trade_executor, "get_atr", lambda symbol: None)      # no market data
     monkeypatch.setattr(trade_executor, "DRY_RUN", False, raising=False)     # fake broker only
     return fake
 
@@ -113,16 +114,6 @@ def test_sell_is_not_sent_while_legs_still_hold_the_shares(broker):
 
     assert result["status"] == "error"
     assert all(method == "DELETE" for method, _ in broker.writes)
-
-
-def test_buy_still_sends_the_same_bracket(broker):
-    trade("buy", 10)
-
-    assert broker.writes == [("POST", {
-        "symbol": "TSLA", "qty": 10, "side": "buy", "type": "market",
-        "time_in_force": "day", "order_class": "bracket",
-        "take_profit": {"limit_price": 420.0}, "stop_loss": {"stop_price": 392.0},
-    })]
 
 
 # --- DRY_RUN ---

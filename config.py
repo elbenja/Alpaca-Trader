@@ -43,6 +43,12 @@ TAKE_PROFIT_PCT = 0.05       # 5% take profit target
 MAX_POSITIONS = 10           # Maximum simultaneous positions
 MAX_PORTFOLIO_PCT = 0.40     # Max 40% of portfolio in a single stock
 
+# Protective stop: GTC, 2x the 14-day ATR below the price, clamped to 5-12%
+ATR_PERIOD = 14
+STOP_ATR_MULT = 2
+STOP_MIN_PCT = 0.05
+STOP_MAX_PCT = 0.12
+
 # Volume filter
 MIN_VOLUME = 1_000_000       # Only trade stocks with 1M+ avg volume
 

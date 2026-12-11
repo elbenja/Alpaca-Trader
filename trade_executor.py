@@ -1,24 +1,37 @@
 """
 Trade Executor — Places orders, monitors positions, logs trades.
-Handles bracket orders (entry + stop loss + take profit).
+Every long position is protected by a GTC stop.
 """
 
 import json
 import logging
 import time
 from datetime import datetime
+from typing import Optional
 import requests
 from config import (
     ALPACA_HEADERS,
     ALPACA_BASE_URL,
     TRADES_FILE,
     DRY_RUN,
+    STOP_ATR_MULT,
+    STOP_MIN_PCT,
+    STOP_MAX_PCT,
     RISK_PER_TRADE,
     STOP_LOSS_PCT,
     TAKE_PROFIT_PCT,
 )
+from market_data import get_atr, get_positions
 
 logger = logging.getLogger(__name__)
+
+
+def stop_price(price: float, atr: Optional[float]) -> float:
+    """Protective stop level for a long. Without an ATR, use the widest stop."""
+    pct = STOP_MAX_PCT
+    if atr is not None:
+        pct = min(max(STOP_ATR_MULT * atr / price, STOP_MIN_PCT), STOP_MAX_PCT)
+    return round(price * (1 - pct), 2)
 
 
 class TradeExecutor:
@@ -40,7 +53,7 @@ class TradeExecutor:
         reasoning: str = "",
     ) -> dict:
         """
-        Buys place a bracket order (entry + SL + TP) on Alpaca.
+        Buys place a market order that carries its own GTC stop.
         Sells exit shares already held (see _execute_sell).
 
         Args:
@@ -48,8 +61,8 @@ class TradeExecutor:
             qty: Quantity to trade
             side: "buy" or "sell"
             entry_price: Current price (for reference)
-            stop_loss_price: SL price level
-            take_profit_price: TP price level
+            stop_loss_price: Ignored; the stop comes from stop_price()
+            take_profit_price: Ignored; positions carry no fixed target
             reasoning: Trade rationale for logging
 
         Returns:
@@ -62,21 +75,25 @@ class TradeExecutor:
         if side == "sell":
             return self._execute_sell(symbol, qty, entry_price, reasoning)
 
+        stop = stop_price(entry_price, get_atr(symbol))
+
         if DRY_RUN:
-            logger.info(f"[DRY RUN] Would buy {qty} {symbol} @ ${entry_price:.2f}")
+            logger.info(
+                f"[DRY RUN] Would buy {qty} {symbol} @ ${entry_price:.2f} "
+                f"(SL: ${stop:.2f})"
+            )
             return {"status": "dry_run", "symbol": symbol, "qty": qty, "side": side}
 
         try:
-            # Place main order with OTO (One-Triggers-Other) bracket
+            # Entry triggers a stop (OTO); GTC so the stop outlives today
             main_order = {
                 "symbol": symbol,
                 "qty": qty,
                 "side": side,
                 "type": "market",
-                "time_in_force": "day",
-                "order_class": "bracket",
-                "take_profit": {"limit_price": take_profit_price},
-                "stop_loss": {"stop_price": stop_loss_price},
+                "time_in_force": "gtc",
+                "order_class": "oto",
+                "stop_loss": {"stop_price": stop},
             }
 
             response = requests.post(
@@ -88,7 +105,7 @@ class TradeExecutor:
             if response.status_code not in (200, 201):
                 error_msg = response.text
                 logger.error(
-                    f"Failed to place bracket order for {symbol}: {error_msg}"
+                    f"Failed to place buy order for {symbol}: {error_msg}"
                 )
                 return {
                     "status": "error",
@@ -105,8 +122,9 @@ class TradeExecutor:
                 "qty": qty,
                 "side": side,
                 "entry_price": entry_price,
-                "stop_loss": stop_loss_price,
-                "take_profit": take_profit_price,
+                "stop_loss": stop,
+                # No target; 0.0 because daily_summary formats it as a float
+                "take_profit": 0.0,
                 "order_id": order_id,
                 "status": "submitted",
                 "reasoning": reasoning,
@@ -117,7 +135,7 @@ class TradeExecutor:
 
             logger.info(
                 f"✅ Order placed: {side.upper()} {qty} {symbol} @ ${entry_price:.2f} "
-                f"(SL: ${stop_loss_price:.2f}, TP: ${take_profit_price:.2f})"
+                f"(SL: ${stop:.2f})"
             )
 
             return {
@@ -244,6 +262,83 @@ class TradeExecutor:
             reason += f" (canceled {canceled} open order(s): position may have NO STOP)"
         logger.error(f"Failed to sell {symbol}: {reason}")
         return {"status": "error", "symbol": symbol, "reason": reason}
+
+    def reconcile_stops(self):
+        """
+        Give every long position a live GTC stop for any shares not already
+        covered by one. Never cancels an order and never touches a short.
+        """
+        try:
+            positions = get_positions()
+            response = requests.get(
+                f"{self.base_url}/v2/orders",
+                headers=self.headers,
+                params={"status": "open", "limit": 500},
+            )
+            if response.status_code != 200:
+                raise RuntimeError(f"could not list open orders: {response.text}")
+            open_orders = response.json()
+        except Exception as e:
+            logger.error(f"Stop reconcile failed, positions not checked: {e}")
+            return
+
+        for position in positions:
+            symbol = position["symbol"]
+            try:
+                self._ensure_stop(position, open_orders)
+            except Exception as e:
+                logger.error(f"🚨 {symbol}: NO STOP on some or all shares: {e}")
+
+    def _ensure_stop(self, position: dict, open_orders: list):
+        """Place a GTC stop for a position's uncovered shares. Raises if it can't."""
+        symbol = position["symbol"]
+        held = int(float(position["qty"]))
+        if held < 0:
+            logger.error(f"🚨 {symbol}: SHORT {held} shares, not managed by this robot")
+            return
+
+        covered = sum(
+            int(float(o["qty"])) - int(float(o["filled_qty"]))
+            for o in open_orders
+            if o["symbol"] == symbol
+            and o["side"] == "sell"
+            and o["type"] in ("stop", "stop_limit", "trailing_stop")
+        )
+        # Shares reserved by another order (e.g. a pending sell) can't take a stop
+        available = int(float(position["qty_available"]))
+        qty = min(held - covered, available)
+        if held - covered > available:
+            logger.warning(
+                f"⚠️ {symbol}: {held - covered - available} shares have NO STOP "
+                f"(reserved by another open order)"
+            )
+        if qty <= 0:
+            return
+
+        price = float(position["current_price"])
+        stop = stop_price(price, get_atr(symbol))
+        if DRY_RUN:
+            logger.info(
+                f"[DRY RUN] Would place GTC stop: sell {qty} {symbol} @ ${stop:.2f} "
+                f"({stop / price - 1:.1%} from ${price:.2f})"
+            )
+            return
+
+        response = requests.post(
+            f"{self.base_url}/v2/orders",
+            headers=self.headers,
+            json={
+                "symbol": symbol,
+                "qty": qty,
+                "side": "sell",
+                "type": "stop",
+                "stop_price": stop,
+                "time_in_force": "gtc",
+            },
+        )
+        if response.status_code not in (200, 201):
+            raise RuntimeError(response.text)
+        logger.info(f"🛡️ GTC stop placed: sell {qty} {symbol} @ ${stop:.2f}")
 
     def close_position(self, symbol: str) -> dict:
         """

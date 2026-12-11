@@ -4,12 +4,13 @@ Handles all communication with Alpaca's market data API.
 """
 
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 import requests
 from config import (
     ALPACA_BASE_URL, ALPACA_DATA_URL, ALPACA_HEADERS,
     RSI_PERIOD, RSI_THRESHOLD, MOMENTUM_LOOKBACK, MOMENTUM_MIN_PCT,
-    MIN_VOLUME, MAX_POSITIONS, SECTOR_MAP,
+    MIN_VOLUME, MAX_POSITIONS, SECTOR_MAP, ATR_PERIOD,
 )
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,41 @@ def calculate_rsi(bars: list, period: int = RSI_PERIOD) -> Optional[float]:
 
     rs = avg_gain / avg_loss
     return 100 - (100 / (1 + rs))
+
+
+def get_atr(symbol: str) -> Optional[float]:
+    """
+    Average true range over the last ATR_PERIOD completed days, in dollars.
+    Uses daily bars from the delayed SIP feed. None if unavailable.
+    """
+    now = datetime.now(timezone.utc)
+    try:
+        resp = requests.get(
+            f"{ALPACA_DATA_URL}/v2/stocks/{symbol}/bars",
+            headers=ALPACA_HEADERS,
+            params={
+                "timeframe": "1Day",
+                "start": (now - timedelta(days=45)).strftime("%Y-%m-%d"),
+                # Ending yesterday skips today's partial bar and the SIP delay
+                "end": (now - timedelta(days=1)).strftime("%Y-%m-%d"),
+                "adjustment": "split",
+                "feed": "sip",
+            },
+        )
+        resp.raise_for_status()
+        bars = resp.json().get("bars") or []
+    except Exception as e:
+        logger.warning(f"Error fetching daily bars for {symbol}: {e}")
+        return None
+
+    if len(bars) < ATR_PERIOD + 1:
+        return None
+
+    true_ranges = [
+        max(bar["h"], prev["c"]) - min(bar["l"], prev["c"])
+        for prev, bar in zip(bars, bars[1:])
+    ]
+    return sum(true_ranges[-ATR_PERIOD:]) / ATR_PERIOD
 
 
 def get_momentum_candidates(bars_data: dict) -> list:
