@@ -117,7 +117,7 @@ Avg Volume (5-bar): {stock_data['volume']:,.0f}
 
 --- Portfolio Context ---
 Account Equity: ${portfolio_context.get('equity', 0):,.2f}
-Buying Power: ${portfolio_context.get('buying_power', 0):,.2f}
+Room to Invest (no margin): ${max(portfolio_context.get('room_to_invest', 0), 0):,.2f}
 Current Positions ({len(positions)}/{portfolio_context.get('max_positions', 10)}): {positions_str}
 Portfolio Exposure: {portfolio_context.get('exposure_summary', 'N/A')}
 

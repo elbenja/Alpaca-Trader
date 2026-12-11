@@ -34,7 +34,7 @@ class FakeAlpaca:
             return self._resp(200, {"qty": str(self.held), "qty_available": str(free),
                                     "side": "long"})
         if url.endswith("/v2/orders"):
-            return self._resp(200, [{"id": i} for i in self.legs])
+            return self._resp(200, [{"id": i, "side": "sell"} for i in self.legs])
         raise AssertionError(f"unexpected GET {url}")
 
     def delete(self, url, **kwargs):
@@ -59,6 +59,8 @@ def broker(monkeypatch, tmp_path):
     monkeypatch.setattr(trade_executor, "TRADES_FILE", str(tmp_path / "trades.json"))
     monkeypatch.setattr(trade_executor, "time", MagicMock(), raising=False)  # no real sleeps
     monkeypatch.setattr(trade_executor, "get_atr", lambda symbol: None)      # no market data
+    monkeypatch.setattr(trade_executor, "get_account", lambda: {"equity": "100000"})
+    monkeypatch.setattr(trade_executor, "get_positions", lambda: [])
     monkeypatch.setattr(trade_executor, "DRY_RUN", False, raising=False)     # fake broker only
     return fake
 

@@ -17,11 +17,9 @@ from config import (
     STOP_ATR_MULT,
     STOP_MIN_PCT,
     STOP_MAX_PCT,
-    RISK_PER_TRADE,
-    STOP_LOSS_PCT,
-    TAKE_PROFIT_PCT,
 )
-from market_data import get_atr, get_positions
+from market_data import get_account, get_atr, get_positions
+from sizing import starter_shares
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +56,7 @@ class TradeExecutor:
 
         Args:
             symbol: Stock ticker
-            qty: Quantity to trade
+            qty: Quantity to trade (capped: buys by sizing.py, sells by shares held)
             side: "buy" or "sell"
             entry_price: Current price (for reference)
             stop_loss_price: Ignored; the stop comes from stop_price()
@@ -74,6 +72,11 @@ class TradeExecutor:
 
         if side == "sell":
             return self._execute_sell(symbol, qty, entry_price, reasoning)
+
+        qty, refused = self._size_buy(symbol, qty, entry_price)
+        if refused:
+            logger.warning(f"Buy refused for {symbol}: {refused}")
+            return {"status": "error", "symbol": symbol, "reason": refused}
 
         stop = stop_price(entry_price, get_atr(symbol))
 
@@ -149,6 +152,30 @@ class TradeExecutor:
         except Exception as e:
             logger.error(f"Exception placing order for {symbol}: {e}")
             return {"status": "error", "symbol": symbol, "reason": str(e)}
+
+    def _size_buy(self, symbol: str, qty: int, price: float) -> tuple:
+        """
+        Return (shares, "") or (0, reason) from a fresh read of the account, since
+        earlier buys in the same cycle change it. The advisor's qty can only cut size.
+        """
+        try:
+            response = requests.get(
+                f"{self.base_url}/v2/orders",
+                headers=self.headers,
+                params={"status": "open", "limit": 500},
+            )
+            if response.status_code != 200:
+                raise RuntimeError(f"could not list open orders: {response.text}")
+            # An unfilled buy is not in positions yet, so its size would be missed
+            if any(o["side"] == "buy" for o in response.json()):
+                return 0, "another buy is still unfilled"
+
+            allowed, refused = starter_shares(
+                symbol, price, float(get_account()["equity"]), get_positions()
+            )
+            return min(qty, allowed), refused
+        except Exception as e:
+            return 0, f"could not check the limits: {e}"
 
     def _execute_sell(
         self, symbol: str, qty: int, price: float, reasoning: str

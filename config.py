@@ -36,12 +36,11 @@ OPENAI_TEMPERATURE = 0.3  # Low for consistent, analytical responses
 # When True, orders are logged but never sent to Alpaca
 DRY_RUN = True
 
-# Risk management (Aggressive profile)
-RISK_PER_TRADE = 0.075       # 7.5% of buying power per trade
-STOP_LOSS_PCT = 0.02         # 2% stop loss
-TAKE_PROFIT_PCT = 0.05       # 5% take profit target
+# Position sizing, as a share of equity (enforced in sizing.py)
+STARTER_PCT = 0.075          # Size of a new position
+MIN_CASH_PCT = 0.05          # Cash floor; positions never exceed the rest, so no margin
+MAX_SECTOR_PCT = 0.40        # Maximum per sector
 MAX_POSITIONS = 10           # Maximum simultaneous positions
-MAX_PORTFOLIO_PCT = 0.40     # Max 40% of portfolio in a single stock
 
 # Protective stop: GTC, 2x the 14-day ATR below the price, clamped to 5-12%
 ATR_PERIOD = 14

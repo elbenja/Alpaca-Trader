@@ -12,6 +12,7 @@ from config import (
     RSI_PERIOD, RSI_THRESHOLD, MOMENTUM_LOOKBACK, MOMENTUM_MIN_PCT,
     MIN_VOLUME, MAX_POSITIONS, SECTOR_MAP, ATR_PERIOD,
 )
+from sizing import room_to_invest
 
 logger = logging.getLogger(__name__)
 
@@ -221,6 +222,7 @@ def build_portfolio_context(account: dict, positions: list) -> dict:
     return {
         "equity": equity,
         "buying_power": buying_power,
+        "room_to_invest": room_to_invest(equity, positions),
         "positions": positions,
         "max_positions": MAX_POSITIONS,
         "sector_exposure": sector_exposure,

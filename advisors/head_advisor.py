@@ -7,6 +7,7 @@ import json
 import logging
 from openai import OpenAI
 from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
+from sizing import starter_shares
 
 logger = logging.getLogger(__name__)
 
@@ -159,32 +160,13 @@ class HeadAdvisor:
                 )
             form4_block = "\n".join(lines) + "\n"
 
-        # Calculate suggested position sizing with multiple constraints
-        buying_power = portfolio_context.get("buying_power", 0)
+        # Position size comes from the rules; the executor enforces it
         equity = portfolio_context.get("equity", 0)
         price = stock_data["price"]
-        stop_loss_price = price * (1 - 0.02)  # 2% stop loss
-        take_profit_price = price * (1 + 0.05)  # 5% take profit
-
-        # Constraint 1: Maximum shares based on available buying power
-        max_shares_by_power = int(buying_power / price) if price > 0 else 0
-
-        # Constraint 2: Maximum shares based on portfolio concentration (40% of equity)
-        max_position_value = equity * 0.40
-        max_shares_by_concentration = int(max_position_value / price) if price > 0 else 0
-
-        # Constraint 3: Maximum shares based on risk (7.5% of buying power)
-        risk_amount = buying_power * 0.075  # 7.5% risk per trade
-        risk_per_share = price - stop_loss_price
-        max_shares_by_risk = int(risk_amount / risk_per_share) if risk_per_share > 0 else 0
-
-        # Take the minimum of all three constraints
-        suggested_shares = min(max_shares_by_power, max_shares_by_concentration, max_shares_by_risk)
-        suggested_shares = max(suggested_shares, 0)  # Ensure non-negative
-
-        # Calculate position value for concentration reporting
-        position_value = suggested_shares * price if suggested_shares > 0 else 0
-        portfolio_concentration = (position_value / equity * 100) if equity > 0 else 0
+        max_shares, blocked = starter_shares(
+            stock_data["symbol"], price, equity, portfolio_context.get("positions", [])
+        )
+        blocked_line = f"BUY is blocked: {blocked}\n" if blocked else ""
 
         return f"""
 TRADE DECISION REQUIRED: {stock_data['symbol']}
@@ -198,22 +180,14 @@ Volume: {stock_data['volume']:,.0f}
 --- Advisor Opinions ---
 {opinions_text}
 {form4_block}
---- Position Sizing Parameters ---
-Buying Power Available: ${buying_power:,.2f}
+--- Position Size (set by rule) ---
 Portfolio Equity: ${equity:,.2f}
-
-Max Shares by Buying Power: {max_shares_by_power} shares (${max_shares_by_power * price:,.2f})
-Max Shares by Concentration (40% limit): {max_shares_by_concentration} shares (${max_shares_by_concentration * price:,.2f})
-Max Shares by Risk (7.5% per trade): {max_shares_by_risk} shares (${max_shares_by_risk * price:,.2f})
-Suggested Shares (most conservative): {suggested_shares} shares (${position_value:,.2f}, {portfolio_concentration:.1f}% of portfolio)
-
-Suggested Stop Loss (2%): ${stop_loss_price:.2f}
-Suggested Take Profit (5%): ${take_profit_price:.2f}
-Current Positions: {len(portfolio_context.get('positions', []))}/{portfolio_context.get('max_positions', 10)}
+Maximum Buy: {max_shares} shares (${max_shares * price:,.2f})
+{blocked_line}Current Positions: {len(portfolio_context.get('positions', []))}/{portfolio_context.get('max_positions', 10)}
 
 --- Your Decision ---
-Review all advisor opinions and the position sizing constraints.
+Review all advisor opinions and the position size.
 Make the final BUY, SELL, or PASS decision.
-If BUY: use the suggested shares above (or lower if you want to be more conservative).
-IMPORTANT: Do NOT exceed the suggested shares — respect the buying power and concentration limits.
+If BUY: use the maximum above, or fewer shares if you want to be more conservative.
+IMPORTANT: Do NOT exceed the maximum. If BUY is blocked, do not choose BUY.
 """
