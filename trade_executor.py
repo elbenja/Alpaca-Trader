@@ -20,7 +20,7 @@ from config import (
 )
 from market_data import get_account, get_atr, get_positions
 from sizing import starter_shares
-from trend import buy_blocked
+from buy_rules import buy_blocked
 
 logger = logging.getLogger(__name__)
 

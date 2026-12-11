@@ -48,6 +48,9 @@ STOP_ATR_MULT = 2
 STOP_MIN_PCT = 0.05
 STOP_MAX_PCT = 0.12
 
+# Entry rules (buy_rules.py)
+EARNINGS_BLACKOUT = 3        # No new position this many sessions before earnings
+
 # Exit rules (holdings_review.py)
 RULES_LIVE_DATE = date(2026, 12, 11)  # Broken-trend closes are counted from here
 BROKEN_MAX_SESSIONS = 5      # Sell a broken name after this many closes without a bounce

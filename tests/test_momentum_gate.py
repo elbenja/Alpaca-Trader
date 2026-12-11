@@ -9,8 +9,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import buy_rules
 import trade_executor
-import trend
 from trade_executor import TradeExecutor
 
 TODAY = date(2026, 12, 10)
@@ -35,14 +35,16 @@ SPY_DOUBLING = [10.0 * 1.02 ** i for i in range(120)]
 def market(monkeypatch):
     """Daily history by symbol. SPY is flat and everything else rises unless a test says so."""
     history = {"SPY": bars(FLAT)}
-    monkeypatch.setattr(trend, "get_daily_bars", lambda s: history.get(s, bars(RISING)))
+    monkeypatch.setattr(buy_rules, "get_daily_bars", lambda s: history.get(s, bars(RISING)))
+    monkeypatch.setattr(buy_rules, "get_vix", lambda: (20.0, "2026-12-10"))    # not tested here
+    monkeypatch.setattr(buy_rules, "next_earnings", lambda symbol, sessions: None)
     return history
 
 
 # --- The rule ---
 
 def test_strong_name_passes(market):
-    assert trend.buy_blocked("AAPL") == ""
+    assert buy_rules.buy_blocked("AAPL") == ""
 
 
 @pytest.mark.parametrize("closes, spy, why", [
@@ -52,7 +54,7 @@ def test_strong_name_passes(market):
 ], ids=["below 50-day", "20-day below 50-day", "lags SPY"])
 def test_failing_any_one_test_blocks_and_says_which(market, closes, spy, why):
     market.update(AAPL=bars(closes), SPY=bars(spy))
-    assert why in trend.buy_blocked("AAPL")
+    assert why in buy_rules.buy_blocked("AAPL")
 
 
 @pytest.mark.parametrize("symbol", ["AAPL", "SPY"])
@@ -61,7 +63,7 @@ def test_failing_any_one_test_blocks_and_says_which(market, closes, spy, why):
 def test_bad_history_blocks(market, symbol, history):
     """No data, no buy."""
     market[symbol] = history
-    assert "history" in trend.buy_blocked("AAPL")
+    assert "history" in buy_rules.buy_blocked("AAPL")
 
 
 # --- The executor enforces it ---
