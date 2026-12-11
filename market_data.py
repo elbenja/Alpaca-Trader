@@ -6,6 +6,7 @@ Handles all communication with Alpaca's market data API.
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 import requests
 from config import (
     ALPACA_BASE_URL, ALPACA_DATA_URL, ALPACA_HEADERS,
@@ -38,22 +39,36 @@ def get_clock() -> dict:
     return resp.json()
 
 
+NEW_YORK = ZoneInfo("America/New_York")
+
+
+def _regular_hours(bar: dict) -> bool:
+    """True for a bar that starts between 09:30 and 16:00 New York time."""
+    t = datetime.fromisoformat(bar["t"].replace("Z", "+00:00")).astimezone(NEW_YORK)
+    return (9, 30) <= (t.hour, t.minute) < (16, 0)
+
+
 def get_bars(symbols: list, limit: int = 50, timeframe: str = "15Min") -> dict:
     """
-    Get latest bars for multiple symbols using Alpaca Data API v2.
-    Returns dict of {symbol: [bars]}.
+    The latest `limit` regular-hours bars for each symbol, oldest first, from
+    Alpaca's default feed (delayed SIP). Returns dict of {symbol: [bars]}.
     """
     bars_data = {}
+    # Without a start Alpaca begins at midnight and the limit cuts the day off
+    # early, so ask for a week of bars, newest first
+    start = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     for symbol in symbols:
         try:
             resp = requests.get(
                 f"{ALPACA_DATA_URL}/v2/stocks/{symbol}/bars",
                 headers=ALPACA_HEADERS,
-                params={"limit": limit, "timeframe": timeframe},
+                params={"timeframe": timeframe, "start": start, "sort": "desc", "limit": 1000},
             )
             resp.raise_for_status()
-            bars_data[symbol] = resp.json().get("bars") or []   # null on closed days
+            newest_first = resp.json().get("bars") or []   # null on closed days
+            regular = [b for b in newest_first if _regular_hours(b)][:limit]
+            bars_data[symbol] = regular[::-1]
         except Exception as e:
             logger.warning(f"Error fetching bars for {symbol}: {e}")
 
