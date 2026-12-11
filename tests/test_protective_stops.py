@@ -219,6 +219,7 @@ def test_every_cycle_reconciles(monkeypatch, tmp_path, case):
 
     account = MagicMock(side_effect=RuntimeError("boom") if case == "cycle crashes" else None)
     monkeypatch.setattr(main, "get_account", account)
+    monkeypatch.setattr(main, "run_holdings_review", MagicMock())   # no network
     monkeypatch.setattr(main, "get_positions", MagicMock(return_value=[]))
     monkeypatch.setattr(main, "get_bars", MagicMock(return_value={}))
     bot = MagicMock(tz=None)

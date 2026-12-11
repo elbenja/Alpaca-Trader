@@ -26,6 +26,7 @@ from market_data import (
     build_force_added_candidates,
 )
 from trade_executor import TradeExecutor
+from holdings_review import run_holdings_review
 from daily_summary import run_daily_summary
 from form4_fetcher import get_qualifying_form4_buys
 
@@ -178,6 +179,12 @@ class WealthAdvisorBot:
         logger.info("-" * 70)
 
         try:
+            # Step 0: Review holdings first, so sells happen before buys
+            try:
+                run_holdings_review(self.executor)
+            except Exception as e:
+                logger.error(f"❌ Holdings review failed: {e}", exc_info=True)
+
             # Step 1: Get market data
             logger.info("📊 Fetching market data...")
             account = get_account()
@@ -247,11 +254,8 @@ class WealthAdvisorBot:
                     performance_brief=self.performance_brief,
                 )
 
-                # Execute if approved
+                # Execute buys only; exits come from the holdings review
                 if decision.get("decision") == "BUY" and decision.get("shares", 0) > 0:
-                    self._execute_decision(decision, candidate, opinions)
-                    decisions_made += 1
-                elif decision.get("decision") == "SELL" and decision.get("shares", 0) > 0:
                     self._execute_decision(decision, candidate, opinions)
                     decisions_made += 1
 

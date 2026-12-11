@@ -49,6 +49,7 @@ class TradeExecutor:
         stop_loss_price: float,
         take_profit_price: float,
         reasoning: str = "",
+        rule: str = "",
     ) -> dict:
         """
         Buys place a market order that carries its own GTC stop.
@@ -62,6 +63,7 @@ class TradeExecutor:
             stop_loss_price: Ignored; the stop comes from stop_price()
             take_profit_price: Ignored; positions carry no fixed target
             reasoning: Trade rationale for logging
+            rule: Exit rule that triggered a sell
 
         Returns:
             Dict with order status, order IDs, or error
@@ -71,7 +73,7 @@ class TradeExecutor:
             return {"status": "error", "reason": "Invalid side"}
 
         if side == "sell":
-            return self._execute_sell(symbol, qty, entry_price, reasoning)
+            return self._execute_sell(symbol, qty, entry_price, reasoning, rule)
 
         qty, refused = self._size_buy(symbol, qty, entry_price)
         if refused:
@@ -178,7 +180,7 @@ class TradeExecutor:
             return 0, f"could not check the limits: {e}"
 
     def _execute_sell(
-        self, symbol: str, qty: int, price: float, reasoning: str
+        self, symbol: str, qty: int, price: float, reasoning: str, rule: str
     ) -> dict:
         """
         Sell shares already held: cancel the symbol's open orders (bracket legs
@@ -256,6 +258,7 @@ class TradeExecutor:
                 "order_id": order_id,
                 "status": "submitted",
                 "reasoning": reasoning,
+                "rule": rule,
             })
             self._save_trades_log()
 

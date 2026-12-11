@@ -31,6 +31,13 @@ def get_positions() -> list:
     return resp.json()
 
 
+def get_clock() -> dict:
+    """Get Alpaca's market clock (knows holidays and half days)."""
+    resp = requests.get(f"{ALPACA_BASE_URL}/v2/clock", headers=ALPACA_HEADERS)
+    resp.raise_for_status()
+    return resp.json()
+
+
 def get_bars(symbols: list, limit: int = 50, timeframe: str = "15Min") -> dict:
     """
     Get latest bars for multiple symbols using Alpaca Data API v2.
@@ -74,10 +81,10 @@ def calculate_rsi(bars: list, period: int = RSI_PERIOD) -> Optional[float]:
     return 100 - (100 / (1 + rs))
 
 
-def get_atr(symbol: str) -> Optional[float]:
+def get_daily_bars(symbol: str) -> list:
     """
-    Average true range over the last ATR_PERIOD completed days, in dollars.
-    Uses daily bars from the delayed SIP feed. None if unavailable.
+    Completed daily bars for about the last 80 sessions, oldest first, from the
+    delayed SIP feed. Empty if unavailable.
     """
     now = datetime.now(timezone.utc)
     try:
@@ -86,7 +93,7 @@ def get_atr(symbol: str) -> Optional[float]:
             headers=ALPACA_HEADERS,
             params={
                 "timeframe": "1Day",
-                "start": (now - timedelta(days=45)).strftime("%Y-%m-%d"),
+                "start": (now - timedelta(days=120)).strftime("%Y-%m-%d"),
                 # Ending yesterday skips today's partial bar and the SIP delay
                 "end": (now - timedelta(days=1)).strftime("%Y-%m-%d"),
                 "adjustment": "split",
@@ -94,11 +101,18 @@ def get_atr(symbol: str) -> Optional[float]:
             },
         )
         resp.raise_for_status()
-        bars = resp.json().get("bars") or []
+        return resp.json().get("bars") or []
     except Exception as e:
         logger.warning(f"Error fetching daily bars for {symbol}: {e}")
-        return None
+        return []
 
+
+def get_atr(symbol: str) -> Optional[float]:
+    """
+    Average true range over the last ATR_PERIOD completed days, in dollars.
+    None if unavailable.
+    """
+    bars = get_daily_bars(symbol)
     if len(bars) < ATR_PERIOD + 1:
         return None
 

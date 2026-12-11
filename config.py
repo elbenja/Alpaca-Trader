@@ -4,7 +4,7 @@ All trading parameters, API config, and stock universe in one place.
 """
 
 import os
-from datetime import time
+from datetime import date, time
 from dotenv import load_dotenv
 
 # Load environment variables from .env.local
@@ -47,6 +47,13 @@ ATR_PERIOD = 14
 STOP_ATR_MULT = 2
 STOP_MIN_PCT = 0.05
 STOP_MAX_PCT = 0.12
+
+# Exit rules (holdings_review.py)
+RULES_LIVE_DATE = date(2026, 12, 11)  # Broken-trend closes are counted from here
+BROKEN_MAX_SESSIONS = 5      # Sell a broken name after this many closes without a bounce
+TRIM_GAINS = (0.10, 0.20)    # Sell a third at each gain
+MAX_NAME_PCT = 0.15          # Cut a holding back to this share of equity...
+NAME_CAP_SLACK = 0.01        # ...once it is this far over
 
 # Volume filter
 MIN_VOLUME = 1_000_000       # Only trade stocks with 1M+ avg volume
