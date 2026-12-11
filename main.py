@@ -27,7 +27,7 @@ from market_data import (
 )
 from trade_executor import TradeExecutor
 from holdings_review import run_holdings_review
-from buy_rules import buy_blocked
+from buy_rules import buy_blocked, daily_trend
 from daily_summary import run_daily_summary
 from form4_fetcher import get_qualifying_form4_buys
 
@@ -216,6 +216,7 @@ class WealthAdvisorBot:
                 if blocked:
                     logger.info(f"   {candidate['symbol']}: skipped, {blocked}")
                 else:
+                    candidate["daily"] = daily_trend(candidate["symbol"])
                     buyable.append(candidate)
             candidates = buyable
 

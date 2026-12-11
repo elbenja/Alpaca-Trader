@@ -7,6 +7,7 @@ import json
 import logging
 from openai import OpenAI
 from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
+from trend import format_daily
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ class BaseAdvisor:
         bars = stock_data.get("bars", [])
         if bars and len(bars) >= 5:
             recent = bars[-5:]
-            bars_summary = "Recent 5 bars (oldest→newest): " + ", ".join(
+            bars_summary = "Recent 5 × 15-minute closes (oldest→newest): " + ", ".join(
                 f"${b['c']:.2f}" for b in recent
             )
 
@@ -110,10 +111,12 @@ STOCK ANALYSIS REQUEST: {stock_data['symbol']}
 
 --- Market Data ---
 Current Price: ${stock_data['price']:.2f}
-RSI (14): {stock_data['rsi']:.1f}
-Momentum (5-bar): {stock_data['momentum']:.2f}%
-Avg Volume (5-bar): {stock_data['volume']:,.0f}
+RSI (14 × 15-minute bars): {stock_data['rsi']:.1f}
+Momentum (5 × 15-minute bars): {stock_data['momentum']:.2f}%
+Avg Volume (5 × 15-minute bars): {stock_data['volume']:,.0f}
 {bars_summary}
+
+{format_daily(stock_data.get('daily'))}
 
 --- Portfolio Context ---
 Account Equity: ${portfolio_context.get('equity', 0):,.2f}

@@ -8,6 +8,7 @@ import logging
 from openai import OpenAI
 from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
 from sizing import starter_shares
+from trend import format_daily
 
 logger = logging.getLogger(__name__)
 
@@ -173,9 +174,11 @@ TRADE DECISION REQUIRED: {stock_data['symbol']}
 {performance_block}
 --- Stock Data ---
 Price: ${price:.2f}
-RSI: {stock_data['rsi']:.1f}
-Momentum: {stock_data['momentum']:.2f}%
-Volume: {stock_data['volume']:,.0f}
+RSI (14 × 15-minute bars): {stock_data['rsi']:.1f}
+Momentum (5 × 15-minute bars): {stock_data['momentum']:.2f}%
+Volume (5 × 15-minute bars): {stock_data['volume']:,.0f}
+
+{format_daily(stock_data.get('daily'))}
 
 --- Advisor Opinions ---
 {opinions_text}

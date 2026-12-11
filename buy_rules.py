@@ -7,7 +7,7 @@ import logging
 from config import EARNINGS_BLACKOUT
 from market_context import get_vix, next_earnings
 from market_data import get_daily_bars
-from trend import has_history, trend_failure
+from trend import daily_facts, has_history, trend_failure
 
 logger = logging.getLogger(__name__)
 
@@ -34,3 +34,8 @@ def buy_blocked(symbol: str) -> str:
     if day:
         return f"reports earnings on {day}"
     return ""
+
+
+def daily_trend(symbol: str):
+    """The symbol's daily trend numbers for the advisors, or None if unavailable."""
+    return daily_facts(get_daily_bars(symbol), get_daily_bars("SPY"))
