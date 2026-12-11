@@ -30,6 +30,7 @@ from holdings_review import run_holdings_review
 from buy_rules import buy_blocked, daily_trend
 from daily_summary import run_daily_summary
 from form4_fetcher import get_qualifying_form4_buys
+from notifier import notify_buy
 
 # Import advisors
 from advisors.momentum_analyst import MomentumAnalyst
@@ -306,6 +307,8 @@ class WealthAdvisorBot:
         if result.get("status") == "success":
             shares = result["qty"]  # a sell is capped at the shares held
             logger.info(f"✅ Trade executed: {side.upper()} {shares} {symbol}")
+            if side == "buy":
+                notify_buy(symbol, shares, entry_price)
             order_id = result.get("order_id")
             if side == "buy" and opinions and order_id:
                 append_performance_entry(

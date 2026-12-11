@@ -29,6 +29,10 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENAI_MODEL = "gpt-4o"
 OPENAI_TEMPERATURE = 0.3  # Low for consistent, analytical responses
 
+# Notifications (ntfy.sh)
+NTFY_URL = "https://ntfy.sh"
+NTFY_TOPIC = os.getenv("NTFY_TOPIC")
+
 # =============================================================================
 # Trading Parameters
 # =============================================================================
