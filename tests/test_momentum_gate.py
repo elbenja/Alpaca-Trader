@@ -130,7 +130,7 @@ def cycle(market, monkeypatch, tmp_path):
     import main
 
     for name, value in {"get_account": {"equity": "1", "buying_power": "0"},
-                        "get_positions": [], "get_bars": {}, "run_holdings_review": None,
+                        "get_positions": [], "get_bars": {}, "get_clock": {"is_open": True}, "run_holdings_review": None,
                         "get_momentum_candidates": [candidate("AAPL"), candidate("LEN")],
                         "build_force_added_candidates": [candidate("AON")]}.items():
         monkeypatch.setattr(main, name, MagicMock(return_value=value))

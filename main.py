@@ -19,6 +19,7 @@ from config import (
 )
 from market_data import (
     get_account,
+    get_clock,
     get_positions,
     get_bars,
     get_momentum_candidates,
@@ -181,6 +182,11 @@ class WealthAdvisorBot:
         logger.info("-" * 70)
 
         try:
+            # Weekends and holidays: the clock is Alpaca's, not the time of day
+            if not get_clock()["is_open"]:
+                logger.info("   The market is closed (Alpaca clock), skipping cycle")
+                return
+
             # Step 0: Review holdings first, so sells happen before buys
             try:
                 run_holdings_review(self.executor)

@@ -53,7 +53,7 @@ def get_bars(symbols: list, limit: int = 50, timeframe: str = "15Min") -> dict:
                 params={"limit": limit, "timeframe": timeframe},
             )
             resp.raise_for_status()
-            bars_data[symbol] = resp.json().get("bars", [])
+            bars_data[symbol] = resp.json().get("bars") or []   # null on closed days
         except Exception as e:
             logger.warning(f"Error fetching bars for {symbol}: {e}")
 
@@ -131,35 +131,38 @@ def get_momentum_candidates(bars_data: dict) -> list:
     candidates = []
 
     for symbol, bars in bars_data.items():
-        if len(bars) < 20:
-            continue
+        try:
+            if len(bars) < 20:
+                continue
 
-        # Volume filter
-        avg_volume = sum(bar["v"] for bar in bars[-5:]) / 5
-        if avg_volume < MIN_VOLUME:
-            continue
+            # Volume filter
+            avg_volume = sum(bar["v"] for bar in bars[-5:]) / 5
+            if avg_volume < MIN_VOLUME:
+                continue
 
-        # RSI
-        rsi = calculate_rsi(bars)
-        if rsi is None:
-            continue
+            # RSI
+            rsi = calculate_rsi(bars)
+            if rsi is None:
+                continue
 
-        # Price momentum
-        current_price = bars[-1]["c"]
-        lookback_price = bars[-MOMENTUM_LOOKBACK]["c"] if len(bars) >= MOMENTUM_LOOKBACK else bars[0]["c"]
-        price_momentum = (current_price - lookback_price) / lookback_price
+            # Price momentum
+            current_price = bars[-1]["c"]
+            lookback_price = bars[-MOMENTUM_LOOKBACK]["c"] if len(bars) >= MOMENTUM_LOOKBACK else bars[0]["c"]
+            price_momentum = (current_price - lookback_price) / lookback_price
 
-        # Pre-filter: RSI above threshold + positive momentum
-        if rsi > RSI_THRESHOLD and price_momentum > MOMENTUM_MIN_PCT:
-            candidates.append({
-                "symbol": symbol,
-                "price": current_price,
-                "rsi": rsi,
-                "momentum": price_momentum * 100,
-                "volume": avg_volume,
-                "bars": bars,  # Include raw bars for advisors
-                "sector": SECTOR_MAP.get(symbol, "Unknown"),
-            })
+            # Pre-filter: RSI above threshold + positive momentum
+            if rsi > RSI_THRESHOLD and price_momentum > MOMENTUM_MIN_PCT:
+                candidates.append({
+                    "symbol": symbol,
+                    "price": current_price,
+                    "rsi": rsi,
+                    "momentum": price_momentum * 100,
+                    "volume": avg_volume,
+                    "bars": bars,  # Include raw bars for advisors
+                    "sector": SECTOR_MAP.get(symbol, "Unknown"),
+                })
+        except Exception as e:
+            logger.warning(f"Pre-filter: {symbol} skipped, bad bars: {e!r}")
 
     # Sort by momentum strength, return top candidates
     return sorted(candidates, key=lambda x: x["momentum"], reverse=True)[:8]
@@ -183,29 +186,32 @@ def build_force_added_candidates(tickers: list, timeframe: str = "15Min") -> lis
             logger.warning(f"Force-add: no bars for {symbol}, skipping")
             continue
 
-        avg_volume = (
-            sum(bar["v"] for bar in bars[-5:]) / 5 if len(bars) >= 5 else bars[-1].get("v", 0)
-        )
-        rsi = calculate_rsi(bars) if len(bars) >= RSI_PERIOD + 1 else 50.0
-        current_price = bars[-1]["c"]
-        if len(bars) >= MOMENTUM_LOOKBACK:
-            lookback_price = bars[-MOMENTUM_LOOKBACK]["c"]
-        else:
-            lookback_price = bars[0]["c"]
-        price_momentum = (
-            (current_price - lookback_price) / lookback_price if lookback_price else 0
-        )
+        try:
+            avg_volume = (
+                sum(bar["v"] for bar in bars[-5:]) / 5 if len(bars) >= 5 else bars[-1].get("v", 0)
+            )
+            rsi = calculate_rsi(bars) if len(bars) >= RSI_PERIOD + 1 else 50.0
+            current_price = bars[-1]["c"]
+            if len(bars) >= MOMENTUM_LOOKBACK:
+                lookback_price = bars[-MOMENTUM_LOOKBACK]["c"]
+            else:
+                lookback_price = bars[0]["c"]
+            price_momentum = (
+                (current_price - lookback_price) / lookback_price if lookback_price else 0
+            )
 
-        forced.append({
-            "symbol": symbol,
-            "price": current_price,
-            "rsi": rsi if rsi is not None else 50.0,
-            "momentum": price_momentum * 100,
-            "volume": avg_volume,
-            "bars": bars,
-            "sector": SECTOR_MAP.get(symbol, "Unknown"),
-            "force_added_reason": "form4_insider_buy",
-        })
+            forced.append({
+                "symbol": symbol,
+                "price": current_price,
+                "rsi": rsi if rsi is not None else 50.0,
+                "momentum": price_momentum * 100,
+                "volume": avg_volume,
+                "bars": bars,
+                "sector": SECTOR_MAP.get(symbol, "Unknown"),
+                "force_added_reason": "form4_insider_buy",
+            })
+        except Exception as e:
+            logger.warning(f"Force-add: {symbol} skipped, bad bars: {e!r}")
 
     return forced
 

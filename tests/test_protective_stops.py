@@ -223,6 +223,7 @@ def test_every_cycle_reconciles(monkeypatch, tmp_path, case):
     monkeypatch.setattr(main, "run_holdings_review", MagicMock())   # no network
     monkeypatch.setattr(main, "get_positions", MagicMock(return_value=[]))
     monkeypatch.setattr(main, "get_bars", MagicMock(return_value={}))
+    monkeypatch.setattr(main, "get_clock", MagicMock(return_value={"is_open": True}))
     bot = MagicMock(tz=None)
 
     main.WealthAdvisorBot.run_analysis_cycle(bot)
