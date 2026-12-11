@@ -6,7 +6,7 @@ Reviews all specialist opinions and makes the definitive BUY/SELL/PASS call.
 import json
 import logging
 from openai import OpenAI
-from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
+from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_REASONING_EFFORT
 from sizing import starter_shares
 from trend import format_daily
 
@@ -84,12 +84,12 @@ class HeadAdvisor:
         try:
             response = client.chat.completions.create(
                 model=OPENAI_MODEL,
-                temperature=OPENAI_TEMPERATURE,
+                reasoning_effort=OPENAI_REASONING_EFFORT,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": user_message},
                 ],
-                max_tokens=400,
+                max_completion_tokens=400,
             )
 
             content = response.choices[0].message.content.strip()

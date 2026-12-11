@@ -21,10 +21,10 @@ from config import (
     ALPACA_DATA_URL,
     ALPACA_HEADERS,
     OPENAI_API_KEY,
-    OPENAI_MODEL,
     OPENAI_TEMPERATURE,
     RULES_LIVE_DATE,
     SUMMARIES_DIR,
+    SUMMARY_MODEL,
     TRADES_FILE,
 )
 from market_data import get_account, get_positions
@@ -217,13 +217,14 @@ def comment(numbers: str) -> str:
     )
     try:
         response = client.chat.completions.create(
-            model=OPENAI_MODEL,
+            model=SUMMARY_MODEL,
+            reasoning_effort="none",
             temperature=OPENAI_TEMPERATURE,
             messages=[
                 {"role": "system", "content": "You comment briefly and factually on trading numbers."},
                 {"role": "user", "content": prompt},
             ],
-            max_tokens=200,
+            max_completion_tokens=200,
         )
         return response.choices[0].message.content.strip()
     except Exception as e:

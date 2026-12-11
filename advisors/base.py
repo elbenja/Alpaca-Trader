@@ -6,7 +6,7 @@ Each advisor inherits from this and defines their own system prompt.
 import json
 import logging
 from openai import OpenAI
-from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
+from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_REASONING_EFFORT
 from trend import format_daily
 
 logger = logging.getLogger(__name__)
@@ -48,12 +48,12 @@ class BaseAdvisor:
         try:
             response = client.chat.completions.create(
                 model=OPENAI_MODEL,
-                temperature=OPENAI_TEMPERATURE,
+                reasoning_effort=OPENAI_REASONING_EFFORT,
                 messages=[
                     {"role": "system", "content": self.system_prompt + RESPONSE_FORMAT_INSTRUCTION},
                     {"role": "user", "content": user_message},
                 ],
-                max_tokens=300,
+                max_completion_tokens=300,
             )
 
             content = response.choices[0].message.content.strip()

@@ -35,8 +35,12 @@ ALPACA_HEADERS = {
 
 # OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = "gpt-4o"
-OPENAI_TEMPERATURE = 0.3  # Low for consistent, analytical responses
+# GPT-4o is shut down in the API on 14 Jan 2027. Both models below reject
+# max_tokens (use max_completion_tokens); gpt-6.2-sol takes only the default temperature.
+OPENAI_MODEL = "gpt-6.2-sol"          # Advisors, Head Advisor and Form 4 analyst
+OPENAI_REASONING_EFFORT = "low"      # gpt-6.2-sol refuses "none"
+SUMMARY_MODEL = "gpt-6-luna"         # 2-3 sentence comment in the daily summary
+OPENAI_TEMPERATURE = 0.3  # Daily comment only: Luna takes a temperature with reasoning off
 
 # Notifications (ntfy.sh)
 NTFY_URL = "https://ntfy.sh"
