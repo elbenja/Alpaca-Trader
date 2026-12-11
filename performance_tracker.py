@@ -12,6 +12,8 @@ from market_data import get_positions
 
 logger = logging.getLogger(__name__)
 
+FILLS_PAGE_SIZE = 100
+
 
 def load_performance_log() -> list:
     """Load performance_log.json; return empty list if missing or corrupt."""
@@ -101,10 +103,7 @@ def sync_closed_trades() -> int:
             continue
 
         fills = _fetch_sell_fills(symbol, entries[0]["entry_date"])
-        for i, entry in enumerate(entries):
-            if i >= len(fills):
-                break
-            exit_price, exit_date = fills[i]
+        for entry, (exit_price, exit_date) in zip(entries, _match_exits(entries, fills)):
             entry["exit_price"] = exit_price
             entry["exit_date"] = exit_date
             entry["pnl_pct"] = round(
@@ -123,28 +122,59 @@ def sync_closed_trades() -> int:
     return newly_closed
 
 
+def _match_exits(entries: list, fills: list) -> list:
+    """
+    (exit_price, exit_date) for each entry, oldest first: the share-weighted
+    price of the sell fills that cover its shares, dated on the last of them.
+    Stops at the first entry the fills do not fully cover.
+    """
+    remaining = [list(f) for f in fills]
+    exits = []
+    for entry in entries:
+        need, value, last_date = entry["qty"], 0.0, None
+        while need > 0 and remaining:
+            qty, price, day = remaining[0]
+            take = min(need, qty)
+            value += take * price
+            need -= take
+            last_date = day
+            if take == qty:
+                remaining.pop(0)
+            else:
+                remaining[0][0] = qty - take
+        if need > 0:
+            break
+        exits.append((value / entry["qty"], last_date))
+    return exits
+
+
 def _fetch_sell_fills(symbol: str, after_date: str) -> list:
     """
-    Fetch sell fill activities for symbol from Alpaca after after_date.
-    Returns list of (exit_price, exit_date) tuples sorted by time ascending.
+    Every sell fill of symbol on Alpaca after after_date, all pages, oldest first,
+    as (qty, price, date) tuples. Short sales are not sells. Empty on error.
     """
+    fills, token = [], None
     try:
-        resp = requests.get(
-            f"{ALPACA_BASE_URL}/v2/account/activities/FILL",
-            headers=ALPACA_HEADERS,
-            params={
-                "after": f"{after_date}T00:00:00Z",
-                "direction": "asc",
-                "page_size": 100,
-            },
-        )
-        resp.raise_for_status()
-        activities = resp.json()
-        return [
-            (float(act["price"]), act["transaction_time"][:10])
-            for act in activities
-            if act.get("symbol") == symbol and act.get("side") == "sell"
-        ]
+        while True:
+            params = {"after": f"{after_date}T00:00:00Z", "direction": "asc",
+                      "page_size": FILLS_PAGE_SIZE}
+            if token:
+                params["page_token"] = token
+            resp = requests.get(
+                f"{ALPACA_BASE_URL}/v2/account/activities/FILL",
+                headers=ALPACA_HEADERS,
+                params=params,
+            )
+            resp.raise_for_status()
+            page = resp.json()
+            fills += [
+                (float(act["qty"]), float(act["price"]), act["transaction_time"][:10])
+                for act in page
+                if act.get("symbol") == symbol and act.get("side") == "sell"
+            ]
+            if len(page) < FILLS_PAGE_SIZE or page[-1]["id"] == token:
+                return fills
+            token = page[-1]["id"]
     except Exception as e:
         logger.warning(f"_fetch_sell_fills({symbol}): {e}")
         return []
