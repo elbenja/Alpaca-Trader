@@ -19,6 +19,15 @@ ALPACA_API_KEY = os.getenv("ALPACA_API_KEY")
 ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY")
 ALPACA_BASE_URL = "https://paper-api.alpaca.markets"
 ALPACA_DATA_URL = "https://data.alpaca.markets"
+
+
+def require_paper(url: str) -> None:
+    """Paper only: refuse to start against any other trading address."""
+    if url != "https://paper-api.alpaca.markets":
+        raise RuntimeError(f"Paper trading only: ALPACA_BASE_URL is {url!r}")
+
+
+require_paper(ALPACA_BASE_URL)   # every module that trades imports this file
 ALPACA_HEADERS = {
     "APCA-API-KEY-ID": ALPACA_API_KEY,
     "APCA-API-SECRET-KEY": ALPACA_SECRET_KEY,
