@@ -1,150 +1,136 @@
-# Wealth Advisor Trading Bot 🤖
+# Alpaca-Trader
 
-A multi-agent LLM-powered trading system where 5 GPT-4o advisors collaborate on every trade decision.
+A momentum trading robot on an Alpaca **paper** account. Every trade should trace
+to a written rule, and the robot is judged against holding SPY. The trading
+doctrine, the risk dials and the list of known defects live in `CLAUDE.md`.
 
-## Architecture
+## Safety
 
-```
-Main Loop (Hourly)
-├── Market Data Collector
-├── 📈 Momentum Analyst (RSI, trend analysis)
-├── 📰 Sentiment Analyst (market mood, macro)
-├── 🛡️ Risk Manager (portfolio risk)
-├── 🏗️ Portfolio Strategist (diversification)
-└── ⚖️ Head Advisor (final decision)
-    └── Trade Executor (bracket orders)
-
-At Market Close:
-└── Daily Summary (GPT-4o powered report)
-```
+- **Paper only.** `config.py` refuses to start unless `ALPACA_BASE_URL` is
+  `https://paper-api.alpaca.markets`.
+- **Dry run.** With `DRY_RUN = True` in `config.py` (the setting today) the robot
+  reads data, asks the advisors and logs every decision, but sends no order to
+  Alpaca: buys, sells, stops and closes are logged as `[DRY RUN] Would …`.
+- **Secrets** live in `.env.local`, which is never committed.
+- `alpaca_momentum_bot.py` is the original bot, kept for reference. It ignores
+  DRY_RUN: do not run it.
 
 ## Setup
 
-### 1. Install Dependencies
-
 ```bash
-# Create virtual environment (recommended)
 python3 -m venv venv
 source venv/bin/activate
-
-# Install packages
 pip install -r requirements.txt
 ```
 
-### 2. Set Environment Variables
-
-Create a `.env.local` file with your API credentials:
+Create `.env.local` with:
 
 ```env
-ALPACA_API_KEY=your_alpaca_api_key
-ALPACA_SECRET_KEY=your_alpaca_secret_key
-OPENAI_API_KEY=your_openai_api_key
+ALPACA_API_KEY=your_paper_key
+ALPACA_SECRET_KEY=your_paper_secret
+OPENAI_API_KEY=your_openai_key
+NTFY_TOPIC=optional_topic_for_phone_alerts
 ```
 
-### 3. Run the Bot
+Run it with `python3 main.py`. How to watch it is in `plan/monitoring.md`.
+
+## What it does
+
+**Before the open**
+1. Builds a Form 4 briefing of insider purchases of $200K or more in S&P 500
+   names (`summaries/form4-YYYY-MM-DD.md`).
+2. Records closed trades from Alpaca's sell fills and builds a performance brief
+   for the Head Advisor.
+
+**Each cycle, every 50 minutes while the market is open** (skipped when Alpaca's clock says
+it is closed)
+1. **Holdings review**, before any buy. Each position is checked against the exit
+   rules: sell one third at +10% and one third at +20%, then sell the rest after
+   two closes below the 20-day average; sell a name whose trend broke on the next
+   up-day close, or after 5 sessions; cut a name back to 15% per name.
+   Exits are market orders.
+2. **Pre-filter** on 15-minute bars: RSI above 55 and a rise of at least 0.5% over 5 bars.
+   Form 4 names are added on the first cycle of the day.
+3. **Buy rules**, in code, whatever the advisors say: daily close above the
+   50-day average, 20-day above the 50-day and a 3-month return better than SPY;
+   an average daily volume of at least 1,000,000 shares (20 sessions, SIP); VIX
+   available; no new position 3 sessions before earnings.
+4. **Advisors.** Momentum Analyst, Sentiment Analyst (VIX, SPY and sector trend,
+   earnings date, headlines), Risk Manager and Portfolio Strategist each give an
+   opinion; the Head Advisor decides. They can refuse or shrink a buy, never
+   originate one that fails the buy rules.
+5. **Sizing and the order.** A buy is sized on equity, never on buying power:
+   see the dials below. It is a market order with a GTC stop attached.
+6. **Stops.** Every position must have a live GTC stop; one is placed where it is
+   missing.
+
+**At the close** a daily summary (`summaries/YYYY-MM-DD.md`) leads with numbers,
+each with its source and time: equity, today, since 12 May 2026 and since the
+rules went live, each against SPY; every position with its P&L and distance to
+its stop; today's trades with their rule. A short model comment follows.
+
+## Risk dials (`config.py`)
+
+| Dial | Value |
+|---|---|
+| New position | 7.5% of equity |
+| Maximum per name | 15% per name |
+| Maximum per sector | 40% per sector |
+| Maximum positions | 10 positions |
+| Cash floor, no margin | 5% cash |
+| Hard stop | GTC at 2× the 14-day ATR, clamped to 5%–12% |
+| Trims | one third at +10%, one third at +20% |
+| Liquidity | 1,000,000 shares a day, 20-session average |
+| Earnings | no new position 3 sessions before earnings |
+| Universe | 31 tickers, plus Form 4 names |
+
+Not in code yet (see `CLAUDE.md`): the VIX cash target, the don't-chase limits,
+the one-add rule, the drawdown brake and the resilience screen.
+
+## Models and cost
+
+The advisors, Head Advisor and Form 4 analyst use `gpt-6.2-sol`; the daily
+comment uses `gpt-6-luna`. Analysing one candidate takes five calls, about
+$0.015. Most cycles find no candidate and cost nothing.
+
+## Project structure
+
+```
+main.py                 Scheduler and cycle
+config.py               Settings, risk dials, universe, paper-only check
+market_data.py          Alpaca bars, account and positions
+market_context.py       VIX, market and sector trend, earnings, headlines
+trend.py                Daily trend filter
+buy_rules.py            What must be true before a buy
+sizing.py               Position size, or why a buy is refused
+sectors.py              Sector of each ticker
+holdings_review.py      Exit rules for every position
+trade_executor.py       Orders, sells and GTC stops
+performance_tracker.py  Closed trades from Alpaca fills
+performance_brief.py    Track record for the Head Advisor
+form4_fetcher.py        SEC Form 4 insider buys and the S&P 500 list
+daily_summary.py        Numbers-first summary at the close
+notifier.py             Phone alert after a buy (ntfy)
+generate_dashboard.py   Writes dashboard.html from the trade logs
+alpaca_momentum_bot.py  Original bot, reference only, ignores DRY_RUN
+advisors/base.py                  Shared advisor call
+advisors/momentum_analyst.py      Trend and entry timing
+advisors/sentiment_analyst.py     Market and sector mood from real data
+advisors/risk_manager.py          Portfolio risk
+advisors/portfolio_strategist.py  Diversification
+advisors/head_advisor.py          Final decision
+advisors/form4_analyst.py         Pre-market insider briefing
+tests/                  pytest suite; Alpaca and OpenAI are mocked
+```
+
+## Files it writes
+
+`trading_bot.log` (everything), `trades.json` (orders sent),
+`performance_log.json` (entries and exits), `summaries/` (daily summaries and
+Form 4 briefings), plus small caches.
+
+## Tests
 
 ```bash
-python3 main.py
+venv/bin/python -m pytest -q tests
 ```
-
-The bot will:
-- Run hourly during market hours (9:30 AM – 4:00 PM ET)
-- Analyze momentum candidates
-- Get opinions from all 5 advisors
-- Execute trades approved by the Head Advisor
-- Generate daily summary at market close
-
-## Project Structure
-
-```
-Alpaca-Trader/
-├── config.py                   # Trading parameters, stock universe, API config
-├── main.py                     # Orchestrator (hourly scheduler + loop)
-├── market_data.py              # Alpaca data fetching & technical analysis
-├── trade_executor.py           # Order placement & position management
-├── daily_summary.py            # End-of-day GPT-4o summary
-├── advisors/
-│   ├── base.py                 # Base advisor class (shared GPT-4o logic)
-│   ├── momentum_analyst.py     # Technical analysis specialist
-│   ├── sentiment_analyst.py    # Market sentiment specialist
-│   ├── risk_manager.py         # Portfolio risk specialist
-│   ├── portfolio_strategist.py # Diversification specialist
-│   └── head_advisor.py         # Final decision maker
-├── alpaca_momentum_bot.py      # Original bot (reference)
-└── requirements.txt            # Python dependencies
-```
-
-## Configuration
-
-Edit `config.py` to customize:
-
-- **Trading Parameters**: Risk per trade (7.5%), stop loss (2%), take profit (5%)
-- **Stock Universe**: 29 tickers (AAPL, MSFT, GOOGL, etc.)
-- **Max Positions**: 10 concurrent positions
-- **Market Hours**: 9:30 AM – 4:00 PM ET
-- **Run Interval**: Hourly
-
-## How It Works (Each Cycle)
-
-1. **Collect Data** — Fetch 15-min bars, positions, account info from Alpaca
-2. **Identify Candidates** — Pre-filter for RSI > 55 + positive momentum
-3. **Specialist Analysis** — 4 advisors independently analyze each stock
-4. **Head Advisor Decision** — Weighs consensus + veto power of Risk Manager
-5. **Execute Trades** — Bracket orders with stop loss & take profit
-6. **Log Trades** — Saved to `trades.json` for analysis
-
-## At Market Close
-
-Generates a professional end-of-day summary:
-- Trades executed and rationale
-- Advisor consensus patterns
-- Portfolio snapshot
-- Risk management actions
-- Brief market outlook
-
-Saved to `summaries/YYYY-MM-DD.md`
-
-## Logging
-
-- Real-time logs to console
-- Daily logs to `trading_bot.log`
-- Trades recorded in `trades.json`
-- Summaries in `summaries/` directory
-
-## Cost Estimate
-
-- ~20 GPT-4o calls per hourly run (4 analysts × ~5 candidates)
-- ~5 Head Advisor calls per run
-- ~1 summary call at market close
-- **~$0.15–$0.25 per day** (7 hourly runs)
-
-## Safety Notes
-
-- **Paper Trading**: Uses Alpaca's paper trading account (no real money)
-- **Risk Management**: Configurable position sizing, max exposure, stop losses
-- **Logging**: All decisions logged for review and debugging
-- **Graceful Shutdown**: Press Ctrl+C to stop safely
-
-## Development
-
-To test individual components:
-
-```python
-# Test advisors
-from advisors.momentum_analyst import MomentumAnalyst
-analyst = MomentumAnalyst()
-opinion = analyst.analyze(stock_data, portfolio_context)
-
-# Test trade execution
-from trade_executor import TradeExecutor
-executor = TradeExecutor()
-result = executor.execute_trade("AAPL", 50, "buy", 150.00, 147.00, 157.50)
-
-# Test daily summary
-from daily_summary import run_daily_summary
-run_daily_summary(portfolio_snapshot)
-```
-
-## License
-
-Proprietary — Use for personal trading only.
