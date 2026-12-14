@@ -121,8 +121,10 @@ def test_sell_is_not_sent_while_legs_still_hold_the_shares(broker):
 
 # --- DRY_RUN ---
 
-def test_dry_run_is_on_in_config():
-    assert config.DRY_RUN is True
+def test_dry_run_is_a_real_bool_in_config():
+    # Off since 14 Dec 2026. A string such as "False" would be truthy and
+    # silently keep the robot in a dry run, so it must be a bool.
+    assert isinstance(config.DRY_RUN, bool)
 
 
 @pytest.mark.parametrize("act", [

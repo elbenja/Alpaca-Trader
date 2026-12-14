@@ -8,9 +8,11 @@ doctrine, the risk dials and the list of known defects live in `CLAUDE.md`.
 
 - **Paper only.** `config.py` refuses to start unless `ALPACA_BASE_URL` is
   `https://paper-api.alpaca.markets`.
-- **Dry run.** With `DRY_RUN = True` in `config.py` (the setting today) the robot
-  reads data, asks the advisors and logs every decision, but sends no order to
-  Alpaca: buys, sells, stops and closes are logged as `[DRY RUN] Would …`.
+- **Live on paper since 14 Dec 2026.** With `DRY_RUN = False` in `config.py` (the
+  setting today) the robot sends its orders to the paper account. Set
+  `DRY_RUN = True` to go back to a dry run: the robot still reads data, asks the
+  advisors and logs every decision, but buys, sells, stops and closes are only
+  logged as `[DRY RUN] Would …`.
 - **Secrets** live in `.env.local`, which is never committed.
 - `alpaca_momentum_bot.py` is the original bot, kept for reference. It ignores
   DRY_RUN: do not run it.

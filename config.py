@@ -50,8 +50,8 @@ NTFY_TOPIC = os.getenv("NTFY_TOPIC")
 # Trading Parameters
 # =============================================================================
 
-# When True, orders are logged but never sent to Alpaca
-DRY_RUN = True
+# When True, orders are logged but never sent to Alpaca . Set False Dec 14.
+DRY_RUN = False
 
 # Position sizing, as a share of equity (enforced in sizing.py)
 STARTER_PCT = 0.075          # Size of a new position
