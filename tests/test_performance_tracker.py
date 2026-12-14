@@ -153,7 +153,7 @@ class TestSyncClosedTrades(unittest.TestCase):
         fill_resp.raise_for_status = MagicMock()
         fill_resp.json.return_value = [
             {
-                "symbol": "MSFT", "side": "sell",
+                "id": "fill-1", "symbol": "MSFT", "side": "sell", "qty": "10",
                 "price": "399.0",
                 "transaction_time": "2026-04-15T14:00:00Z",
             }
@@ -190,7 +190,7 @@ class TestSyncClosedTrades(unittest.TestCase):
         fill_resp.raise_for_status = MagicMock()
         fill_resp.json.return_value = [
             {
-                "symbol": "AMD", "side": "sell",
+                "id": "fill-2", "symbol": "AMD", "side": "sell", "qty": "8",
                 "price": "196.0",
                 "transaction_time": "2026-04-21T10:00:00Z",
             }

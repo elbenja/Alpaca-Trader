@@ -55,11 +55,11 @@
         "confidence": 85
       }
     },
-    "status": "open",
-    "exit_price": null,
-    "exit_date": null,
-    "pnl_pct": null,
-    "outcome": null
+    "status": "closed",
+    "exit_price": 89.57,
+    "exit_date": "2026-09-02",
+    "pnl_pct": -25.12,
+    "outcome": "loss"
   },
   {
     "order_id": "50f03588-9c92-4259-b404-92160acf5167",
@@ -86,11 +86,11 @@
         "confidence": 70
       }
     },
-    "status": "open",
-    "exit_price": null,
-    "exit_date": null,
-    "pnl_pct": null,
-    "outcome": null
+    "status": "closed",
+    "exit_price": 933.06,
+    "exit_date": "2026-08-26",
+    "pnl_pct": 23.35,
+    "outcome": "win"
   },
   {
     "order_id": "4e406f32-7570-440b-8ac2-74a1474df966",
@@ -117,11 +117,11 @@
         "confidence": 85
       }
     },
-    "status": "open",
-    "exit_price": null,
-    "exit_date": null,
-    "pnl_pct": null,
-    "outcome": null
+    "status": "closed",
+    "exit_price": 224.99,
+    "exit_date": "2026-09-02",
+    "pnl_pct": 1.68,
+    "outcome": "win"
   },
   {
     "order_id": "8aa2217d-20ad-4b2a-89ee-e92d7fe8ba4a",
@@ -148,10 +148,382 @@
         "confidence": 85
       }
     },
+    "status": "closed",
+    "exit_price": 280.67,
+    "exit_date": "2026-08-20",
+    "pnl_pct": 31.08,
+    "outcome": "win"
+  },
+  {
+    "order_id": "1f456978-2239-49d4-8364-69faf3422647",
+    "symbol": "AVGO",
+    "side": "buy",
+    "qty": 119,
+    "entry_price": 356.365,
+    "entry_date": "2026-09-03",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 85
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "PASS",
+        "confidence": 70
+      }
+    },
+    "status": "closed",
+    "exit_price": 370.22,
+    "exit_date": "2026-10-06",
+    "pnl_pct": 3.89,
+    "outcome": "win"
+  },
+  {
+    "order_id": "a87eb8e0-dde5-4cbc-95c8-65501b781207",
+    "symbol": "AON",
+    "side": "buy",
+    "qty": 128,
+    "entry_price": 328.99,
+    "entry_date": "2026-09-04",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 55
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "closed",
+    "exit_price": 322.31,
+    "exit_date": "2026-09-04",
+    "pnl_pct": -2.03,
+    "outcome": "loss"
+  },
+  {
+    "order_id": "d5615a92-a27b-492c-9cc6-921224174c8a",
+    "symbol": "UBER",
+    "side": "buy",
+    "qty": 588,
+    "entry_price": 73.7599,
+    "entry_date": "2026-09-08",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "closed",
+    "exit_price": 69.42,
+    "exit_date": "2026-09-25",
+    "pnl_pct": -5.88,
+    "outcome": "loss"
+  },
+  {
+    "order_id": "83dd6e2b-d4e1-4fcd-8f9a-cce2596e0b21",
+    "symbol": "META",
+    "side": "buy",
+    "qty": 66,
+    "entry_price": 653.5799,
+    "entry_date": "2026-09-09",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 85
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 65
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "PASS",
+        "confidence": 75
+      }
+    },
+    "status": "closed",
+    "exit_price": 739.84,
+    "exit_date": "2026-10-06",
+    "pnl_pct": 13.2,
+    "outcome": "win"
+  },
+  {
+    "order_id": "d6dd2f1c-37f4-4d07-886e-5bb2374cc5b4",
+    "symbol": "TSN",
+    "side": "buy",
+    "qty": 826,
+    "entry_price": 51.85,
+    "entry_date": "2026-09-10",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 55
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "closed",
+    "exit_price": 51.15,
+    "exit_date": "2026-09-29",
+    "pnl_pct": -1.35,
+    "outcome": "loss"
+  },
+  {
+    "order_id": "da73fee7-a0c5-4eba-8583-f0fb20e5336c",
+    "symbol": "AMD",
+    "side": "buy",
+    "qty": 69,
+    "entry_price": 657.6641,
+    "entry_date": "2026-10-06",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 85
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "PASS",
+        "confidence": 85
+      }
+    },
     "status": "open",
     "exit_price": null,
     "exit_date": null,
     "pnl_pct": null,
     "outcome": null
+  },
+  {
+    "order_id": "ab32b705-e057-4331-8abc-7e6f7e61ade5",
+    "symbol": "AMZN",
+    "side": "buy",
+    "qty": 178,
+    "entry_price": 255.3,
+    "entry_date": "2026-10-06",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 65
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "open",
+    "exit_price": null,
+    "exit_date": null,
+    "pnl_pct": null,
+    "outcome": null
+  },
+  {
+    "order_id": "cac60a55-3216-44e7-bffa-b6a02472354d",
+    "symbol": "LEN",
+    "side": "buy",
+    "qty": 599,
+    "entry_price": 74.88,
+    "entry_date": "2026-10-07",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "PASS",
+        "confidence": 70
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "open",
+    "exit_price": null,
+    "exit_date": null,
+    "pnl_pct": null,
+    "outcome": null
+  },
+  {
+    "order_id": "71e5334e-6c22-4843-ab6d-9387790026ca",
+    "symbol": "ACN",
+    "side": "buy",
+    "qty": 183,
+    "entry_price": 244.14,
+    "entry_date": "2026-10-28",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "open",
+    "exit_price": null,
+    "exit_date": null,
+    "pnl_pct": null,
+    "outcome": null
+  },
+  {
+    "order_id": "9214e21d-60a8-46d1-b310-606561582233",
+    "symbol": "TFC",
+    "side": "buy",
+    "qty": 869,
+    "entry_price": 48.93,
+    "entry_date": "2026-10-30",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "PASS",
+        "confidence": 50
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 55
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "open",
+    "exit_price": null,
+    "exit_date": null,
+    "pnl_pct": null,
+    "outcome": null
+  },
+  {
+    "order_id": "98237e31-0a1f-4648-96a1-096da5cf5bfe",
+    "symbol": "WMT",
+    "side": "buy",
+    "qty": 353,
+    "entry_price": 125.995,
+    "entry_date": "2026-11-06",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 85
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "PASS",
+        "confidence": 65
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "PASS",
+        "confidence": 70
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "BUY",
+        "confidence": 85
+      }
+    },
+    "status": "open",
+    "exit_price": null,
+    "exit_date": null,
+    "pnl_pct": null,
+    "outcome": null
+  },
+  {
+    "order_id": "4a964f24-a5e4-44d4-86e6-85999d628405",
+    "symbol": "MU",
+    "side": "buy",
+    "qty": 25,
+    "entry_price": 740.05,
+    "entry_date": "2026-11-10",
+    "advisor_votes": {
+      "\ud83d\udcc8 Momentum Analyst": {
+        "recommendation": "BUY",
+        "confidence": 85
+      },
+      "\ud83d\udcf0 Sentiment Analyst": {
+        "recommendation": "BUY",
+        "confidence": 75
+      },
+      "\ud83d\udee1\ufe0f Risk Manager": {
+        "recommendation": "PASS",
+        "confidence": 55
+      },
+      "\ud83c\udfd7\ufe0f Portfolio Strategist": {
+        "recommendation": "PASS",
+        "confidence": 75
+      }
+    },
+    "status": "closed",
+    "exit_price": 725.0,
+    "exit_date": "2026-11-10",
+    "pnl_pct": -2.03,
+    "outcome": "loss"
   }
 ]

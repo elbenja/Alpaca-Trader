@@ -56,7 +56,7 @@ Create an empty file at `tests/__init__.py`.
 - [ ] **Step 4: Install pytest**
 
 ```bash
-cd "/Users/benjaminsaravia/Library/CloudStorage/GoogleDrive-elbenja@gmail.com/My Drive/Projects/Alpaca-Trader"
+cd Alpaca-Trader   # the repository folder
 source venv/bin/activate && pip install pytest
 ```
 
@@ -203,7 +203,7 @@ if __name__ == "__main__":
 - [ ] **Step 2: Run tests to confirm they fail**
 
 ```bash
-cd "/Users/benjaminsaravia/Library/CloudStorage/GoogleDrive-elbenja@gmail.com/My Drive/Projects/Alpaca-Trader"
+cd Alpaca-Trader   # the repository folder
 source venv/bin/activate && python -m pytest tests/test_performance_tracker.py -v 2>&1 | head -30
 ```
 

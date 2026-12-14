@@ -11,7 +11,7 @@ from datetime import datetime
 
 from openai import OpenAI
 
-from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE, SUMMARIES_DIR
+from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_REASONING_EFFORT, SUMMARIES_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -115,14 +115,14 @@ class Form4Analyst:
         try:
             response = client.chat.completions.create(
                 model=OPENAI_MODEL,
-                temperature=OPENAI_TEMPERATURE,
+                reasoning_effort=OPENAI_REASONING_EFFORT,
                 messages=[
                     {"role": "system", "content": SYSTEM_PROMPT + BRIEFING_TEMPLATE_INSTRUCTION.format(
                         date=date_str, n=len(qualifying_buys)
                     )},
                     {"role": "user", "content": user_message},
                 ],
-                max_tokens=2000,
+                max_completion_tokens=2000,
                 response_format={"type": "json_object"},
             )
             content = response.choices[0].message.content.strip()

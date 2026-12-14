@@ -19,6 +19,7 @@ from config import (
 )
 from market_data import (
     get_account,
+    get_clock,
     get_positions,
     get_bars,
     get_momentum_candidates,
@@ -26,8 +27,11 @@ from market_data import (
     build_force_added_candidates,
 )
 from trade_executor import TradeExecutor
+from holdings_review import run_holdings_review
+from buy_rules import buy_blocked, daily_trend
 from daily_summary import run_daily_summary
 from form4_fetcher import get_qualifying_form4_buys
+from notifier import notify_buy
 
 # Import advisors
 from advisors.momentum_analyst import MomentumAnalyst
@@ -178,6 +182,17 @@ class WealthAdvisorBot:
         logger.info("-" * 70)
 
         try:
+            # Weekends and holidays: the clock is Alpaca's, not the time of day
+            if not get_clock()["is_open"]:
+                logger.info("   The market is closed (Alpaca clock), skipping cycle")
+                return
+
+            # Step 0: Review holdings first, so sells happen before buys
+            try:
+                run_holdings_review(self.executor)
+            except Exception as e:
+                logger.error(f"❌ Holdings review failed: {e}", exc_info=True)
+
             # Step 1: Get market data
             logger.info("📊 Fetching market data...")
             account = get_account()
@@ -200,6 +215,17 @@ class WealthAdvisorBot:
                     forced = build_force_added_candidates(extra)
                     forced_symbols = {c["symbol"] for c in forced}
                     candidates = candidates + forced
+
+            # Step 2c: Drop names the rules won't buy, before paying for advisors
+            buyable = []
+            for candidate in candidates:
+                blocked = buy_blocked(candidate["symbol"])
+                if blocked:
+                    logger.info(f"   {candidate['symbol']}: skipped, {blocked}")
+                else:
+                    candidate["daily"] = daily_trend(candidate["symbol"])
+                    buyable.append(candidate)
+            candidates = buyable
 
             if not candidates:
                 logger.info("   No candidates met criteria, skipping cycle")
@@ -247,11 +273,8 @@ class WealthAdvisorBot:
                     performance_brief=self.performance_brief,
                 )
 
-                # Execute if approved
+                # Execute buys only; exits come from the holdings review
                 if decision.get("decision") == "BUY" and decision.get("shares", 0) > 0:
-                    self._execute_decision(decision, candidate, opinions)
-                    decisions_made += 1
-                elif decision.get("decision") == "SELL" and decision.get("shares", 0) > 0:
                     self._execute_decision(decision, candidate, opinions)
                     decisions_made += 1
 
@@ -259,6 +282,9 @@ class WealthAdvisorBot:
 
         except Exception as e:
             logger.error(f"❌ Cycle failed: {e}", exc_info=True)
+
+        finally:
+            self.executor.reconcile_stops()
 
     def _execute_decision(self, decision: dict, stock_data: dict, opinions: list = None):
         """Execute a trade decision from Head Advisor."""
@@ -285,9 +311,12 @@ class WealthAdvisorBot:
         )
 
         if result.get("status") == "success":
+            shares = result["qty"]  # a sell is capped at the shares held
             logger.info(f"✅ Trade executed: {side.upper()} {shares} {symbol}")
+            if side == "buy":
+                notify_buy(symbol, shares, entry_price)
             order_id = result.get("order_id")
-            if opinions and order_id:
+            if side == "buy" and opinions and order_id:
                 append_performance_entry(
                     order_id=order_id,
                     symbol=symbol,
@@ -297,11 +326,11 @@ class WealthAdvisorBot:
                     entry_date=datetime.now(self.tz).date().isoformat(),
                     advisor_votes=opinions,
                 )
-            elif opinions:
+            elif side == "buy" and opinions:
                 logger.warning(
                     f"Order placed but order_id missing — skipping performance entry for {symbol}"
                 )
-        else:
+        elif result.get("status") != "dry_run":
             logger.error(f"❌ Trade failed: {result.get('reason')}")
 
     def run_daily_close(self):
@@ -311,11 +340,7 @@ class WealthAdvisorBot:
         logger.info("=" * 70)
 
         try:
-            account = get_account()
-            positions = get_positions()
-            portfolio_snapshot = build_portfolio_context(account, positions)
-
-            summary_path = run_daily_summary(portfolio_snapshot)
+            summary_path = run_daily_summary()
             if summary_path:
                 logger.info(f"✅ Daily summary saved: {summary_path}")
             else:

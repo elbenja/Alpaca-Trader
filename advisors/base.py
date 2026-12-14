@@ -6,7 +6,8 @@ Each advisor inherits from this and defines their own system prompt.
 import json
 import logging
 from openai import OpenAI
-from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_TEMPERATURE
+from config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_REASONING_EFFORT
+from trend import format_daily
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +48,12 @@ class BaseAdvisor:
         try:
             response = client.chat.completions.create(
                 model=OPENAI_MODEL,
-                temperature=OPENAI_TEMPERATURE,
+                reasoning_effort=OPENAI_REASONING_EFFORT,
                 messages=[
                     {"role": "system", "content": self.system_prompt + RESPONSE_FORMAT_INSTRUCTION},
                     {"role": "user", "content": user_message},
                 ],
-                max_tokens=300,
+                max_completion_tokens=300,
             )
 
             content = response.choices[0].message.content.strip()
@@ -92,7 +93,7 @@ class BaseAdvisor:
         bars = stock_data.get("bars", [])
         if bars and len(bars) >= 5:
             recent = bars[-5:]
-            bars_summary = "Recent 5 bars (oldest→newest): " + ", ".join(
+            bars_summary = "Recent 5 × 15-minute closes (oldest→newest): " + ", ".join(
                 f"${b['c']:.2f}" for b in recent
             )
 
@@ -110,14 +111,16 @@ STOCK ANALYSIS REQUEST: {stock_data['symbol']}
 
 --- Market Data ---
 Current Price: ${stock_data['price']:.2f}
-RSI (14): {stock_data['rsi']:.1f}
-Momentum (5-bar): {stock_data['momentum']:.2f}%
-Avg Volume (5-bar): {stock_data['volume']:,.0f}
+RSI (14 × 15-minute bars): {stock_data['rsi']:.1f}
+Momentum (5 × 15-minute bars): {stock_data['momentum']:.2f}%
+Avg Volume (5 × 15-minute bars): {stock_data['volume']:,.0f}
 {bars_summary}
+
+{format_daily(stock_data.get('daily'))}
 
 --- Portfolio Context ---
 Account Equity: ${portfolio_context.get('equity', 0):,.2f}
-Buying Power: ${portfolio_context.get('buying_power', 0):,.2f}
+Room to Invest (no margin): ${max(portfolio_context.get('room_to_invest', 0), 0):,.2f}
 Current Positions ({len(positions)}/{portfolio_context.get('max_positions', 10)}): {positions_str}
 Portfolio Exposure: {portfolio_context.get('exposure_summary', 'N/A')}
 

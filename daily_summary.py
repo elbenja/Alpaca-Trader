@@ -1,243 +1,269 @@
 """
-Daily Summary Generator — GPT-4o powered end-of-day report.
-Analyzes trades, P&L, and advisor performance from the day.
+Daily Summary — end-of-day report that leads with numbers.
+
+Code writes every number with its source and time: equity, today, since the
+start and since the rules went live, each against SPY; each position with its
+P&L and distance to its stop; today's trades with their rule. GPT-4o then adds
+a 2-3 sentence comment written only from those numbers.
 """
 
 import json
 import logging
 import os
-import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import requests
 from openai import OpenAI
+
 from config import (
+    ALPACA_BASE_URL,
+    ALPACA_DATA_URL,
+    ALPACA_HEADERS,
     OPENAI_API_KEY,
-    OPENAI_MODEL,
     OPENAI_TEMPERATURE,
-    TRADES_FILE,
+    RULES_LIVE_DATE,
     SUMMARIES_DIR,
+    SUMMARY_MODEL,
+    TRADES_FILE,
 )
+from market_data import get_account, get_positions
 
 logger = logging.getLogger(__name__)
 
 client = OpenAI(api_key=OPENAI_API_KEY)
 
-ACCOUNT_START_DATE = date(2026, 4, 13)
-ACCOUNT_START_EQUITY = 10000.00
+NEW_YORK = ZoneInfo("America/New_York")
+ROBOT_START = date(2026, 5, 12)   # $100,000, first day of trading
 
 # Ensure summaries directory exists
 os.makedirs(SUMMARIES_DIR, exist_ok=True)
 
 
-def get_todays_trades() -> list:
-    """Load trades from today and return as list."""
+# --- Inputs ---
+
+def equity_history() -> dict:
+    """{date: closing equity} from Alpaca's daily equity history, days with equity only."""
+    resp = requests.get(
+        f"{ALPACA_BASE_URL}/v2/account/portfolio/history",
+        headers=ALPACA_HEADERS,
+        params={"period": "5A", "timeframe": "1D"},
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    return {
+        datetime.fromtimestamp(t, NEW_YORK).date(): e
+        for t, e in zip(data["timestamp"], data["equity"])
+        if e
+    }
+
+
+def spy_closes() -> dict:
+    """{date: close} for SPY, dividend-adjusted, from Alpaca SIP daily bars since before the start."""
+    resp = requests.get(
+        f"{ALPACA_DATA_URL}/v2/stocks/SPY/bars",
+        headers=ALPACA_HEADERS,
+        params={"timeframe": "1Day", "start": "2026-05-01", "feed": "sip",
+                "adjustment": "all", "limit": 10000},
+    )
+    resp.raise_for_status()
+    return {date.fromisoformat(b["t"][:10]): b["c"] for b in resp.json()["bars"] or []}
+
+
+def open_stops() -> dict:
+    """{symbol: stop price} from the account's open sell-stop orders."""
+    resp = requests.get(
+        f"{ALPACA_BASE_URL}/v2/orders",
+        headers=ALPACA_HEADERS,
+        params={"status": "open", "limit": 500},
+    )
+    resp.raise_for_status()
+    return {
+        o["symbol"]: float(o["stop_price"])
+        for o in resp.json()
+        if o["side"] == "sell" and o.get("stop_price")
+    }
+
+
+def todays_trades(today: date) -> list:
+    """Records in trades.json dated today."""
     try:
-        with open(TRADES_FILE, "r") as f:
-            all_trades = json.load(f)
+        with open(TRADES_FILE) as f:
+            trades = json.load(f)
     except FileNotFoundError:
         return []
-    except Exception as e:
-        logger.warning(f"Failed to load trades: {e}")
-        return []
-
-    # Filter for today's trades
-    today = datetime.now().date()
-    todays_trades = []
-
-    for trade in all_trades:
-        try:
-            trade_date = datetime.fromisoformat(trade["timestamp"]).date()
-            if trade_date == today:
-                todays_trades.append(trade)
-        except Exception:
-            continue
-
-    return todays_trades
+    return [t for t in trades if datetime.fromisoformat(t["timestamp"]).date() == today]
 
 
-def generate_summary(trades: list, portfolio_snapshot: dict) -> str:
-    """
-    Use GPT-4o to generate a professional end-of-day summary.
-
-    Args:
-        trades: List of today's trade records
-        portfolio_snapshot: Dict with current positions, account equity, etc.
-
-    Returns:
-        Markdown-formatted summary
-    """
-
-    # Format trades for the prompt
-    trades_summary = ""
-    if trades:
-        for i, trade in enumerate(trades, 1):
-            trades_summary += f"""
-{i}. **{trade['side'].upper()} {trade['qty']} {trade['symbol']}** @ ${trade['entry_price']:.2f}
-   - SL: ${trade['stop_loss']:.2f} | TP: ${trade['take_profit']:.2f}
-   - Reasoning: {trade.get('reasoning', 'N/A')[:150]}
-"""
-    else:
-        trades_summary = "No trades executed today."
-
-    # Build prompt
-    prompt = f"""
-You are a financial analyst summarizing a day of algorithmic trading on a multi-agent wealth advisor system.
-
-**Today's Trading Activity:**
-{trades_summary}
-
-**Portfolio Snapshot:**
-- Account Equity: ${portfolio_snapshot.get('equity', 0):,.2f}
-- Buying Power: ${portfolio_snapshot.get('buying_power', 0):,.2f}
-- Open Positions: {len(portfolio_snapshot.get('positions', []))}
-- Max Allowed: {portfolio_snapshot.get('max_positions', 10)}
-
-**Your Task:**
-Generate a concise, professional end-of-day summary (3-4 paragraphs) that:
-1. Summarizes the trading activity and rationale
-2. Notes any patterns in advisor recommendations
-3. Highlights risk management actions taken
-4. Provides brief outlook for tomorrow
-
-Write in markdown format with headers. Be data-driven and analytical.
-"""
-
+def fetch(name: str, source):
+    """(value, None) or (None, reason) when the source fails."""
     try:
-        response = client.chat.completions.create(
-            model=OPENAI_MODEL,
-            temperature=OPENAI_TEMPERATURE,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are a financial analyst. Provide clear, concise market analysis.",
-                },
-                {"role": "user", "content": prompt},
-            ],
-            max_tokens=800,
-        )
-
-        summary_text = response.choices[0].message.content.strip()
-        return summary_text
-
+        return source(), None
     except Exception as e:
-        logger.error(f"Failed to generate GPT summary: {e}")
-        return f"# Summary Generation Failed\n\nError: {str(e)}\n\nSee trades.json for details."
+        logger.warning(f"Daily summary: {name} unavailable: {e}")
+        return None, str(e)
 
 
-def parse_account_equity(summary_text: str) -> float | None:
-    """Extract account equity from an existing summary file."""
-    match = re.search(r"account equity[^$]*\$([0-9,]+\.\d{2})", summary_text, re.IGNORECASE)
-    if not match:
-        return None
+# --- Tables ---
 
-    try:
-        return float(match.group(1).replace(",", ""))
-    except ValueError:
-        return None
+def pct(x: float) -> str:
+    return f"{x:+.2f}%"
 
 
-def get_summary_equity(summary_date: date, summaries_dir: str = SUMMARIES_DIR) -> float | None:
-    """Read ending equity from a previously saved daily summary."""
-    filepath = os.path.join(summaries_dir, f"{summary_date.strftime('%Y-%m-%d')}.md")
-
-    if not os.path.exists(filepath):
-        return None
-
-    try:
-        with open(filepath, "r") as f:
-            return parse_account_equity(f.read())
-    except Exception as e:
-        logger.warning(f"Failed to read prior summary equity from {filepath}: {e}")
-        return None
+def money(x: float) -> str:
+    return f"{'+' if x >= 0 else '-'}${abs(x):,.2f}"
 
 
-def calculate_gain_pct(current_equity: float, baseline_equity: float) -> float:
-    """Calculate percentage gain or loss from a baseline equity."""
-    if baseline_equity <= 0:
-        return 0.0
-    return ((current_equity - baseline_equity) / baseline_equity) * 100
+def against_spy(robot: float, spy, today: date, base_date: date) -> str:
+    """SPY's return from base_date's close to today, and the robot's difference."""
+    if spy and today in spy and base_date in spy:
+        spy_ret = (spy[today] / spy[base_date] - 1) * 100
+        return f"{pct(spy_ret)} | {robot - spy_ret:+.2f} pts"
+    return "unavailable |"
 
 
-def build_performance_footer(
-    current_equity: float,
-    summary_date: date,
-    summaries_dir: str = SUMMARIES_DIR,
-) -> str:
-    """Build a stable footer with daily and since-inception percentage gains."""
-    if summary_date <= ACCOUNT_START_DATE:
-        daily_baseline = ACCOUNT_START_EQUITY
-    else:
-        previous_equity = get_summary_equity(summary_date - timedelta(days=1), summaries_dir)
-        daily_baseline = previous_equity if previous_equity is not None else ACCOUNT_START_EQUITY
+def last_close_before(day: date, *series) -> date | None:
+    days = [d for s in series if s for d in s if d < day]
+    return max(days) if days else None
 
-    daily_gain_pct = calculate_gain_pct(current_equity, daily_baseline)
-    gain_since_start_pct = calculate_gain_pct(current_equity, ACCOUNT_START_EQUITY)
 
-    return (
-        "\n\n---\n\n"
-        f"Daily gain: {daily_gain_pct:+.2f}%\n"
-        f"Gain since April 13, 2026: {gain_since_start_pct:+.2f}%"
+def overview(now, account, history, history_error, spy, spy_error) -> str:
+    today = now.date()
+    equity = float(account["equity"])
+    stamp = now.strftime("%Y-%m-%d %H:%M ET")
+    rows = [
+        "| | Robot | SPY | Difference | Baseline / source |",
+        "|---|---|---|---|---|",
+        f"| Equity | ${equity:,.2f} | | | Alpaca account, {stamp} |",
+    ]
+
+    previous = last_close_before(today, history, spy)
+    last_equity = float(account["last_equity"])
+    robot = (equity / last_equity - 1) * 100
+    rows.append(
+        f"| Today | {money(equity - last_equity)} ({pct(robot)}) | "
+        f"{against_spy(robot, spy, today, previous)} | from the {previous or 'previous'} close |"
     )
 
-
-def save_summary(
-    summary_text: str,
-    portfolio_snapshot: dict | None = None,
-    summary_date: date | None = None,
-    summaries_dir: str = SUMMARIES_DIR,
-) -> str:
-    """
-    Save summary to YYYY-MM-DD.md file in summaries/ directory.
-
-    Returns:
-        File path of saved summary
-    """
-    now = datetime.now()
-    summary_date = summary_date or now.date()
-    today = summary_date.strftime("%Y-%m-%d")
-    filepath = os.path.join(summaries_dir, f"{today}.md")
-
-    header = f"""# Daily Summary — {today}
-
-Generated: {now.strftime('%Y-%m-%d %H:%M:%S %Z')}
-
----
-
-"""
-
-    full_summary = header + summary_text
-    if portfolio_snapshot and "equity" in portfolio_snapshot:
-        full_summary += build_performance_footer(
-            current_equity=float(portfolio_snapshot["equity"]),
-            summary_date=summary_date,
-            summaries_dir=summaries_dir,
+    for label, start in [
+        (f"Since {ROBOT_START.day} {ROBOT_START:%b %Y}", ROBOT_START),
+        (f"Since rules live, {RULES_LIVE_DATE.day} {RULES_LIVE_DATE:%b %Y}", RULES_LIVE_DATE),
+    ]:
+        base = last_close_before(start, history)
+        if base is None:
+            rows.append(f"| {label} | unavailable: {history_error or 'no equity history'} |")
+            continue
+        robot = (equity / history[base] - 1) * 100
+        rows.append(
+            f"| {label} | {pct(robot)} | {against_spy(robot, spy, today, base)} | from the {base} close |"
         )
 
+    sources = (
+        f"Sources: Alpaca account (equity, last close), Alpaca daily equity history, "
+        f"SPY dividend-adjusted closes (Alpaca SIP daily bars), read {stamp}."
+    )
+    if spy_error:
+        sources += f" SPY unavailable: {spy_error}."
+    return "\n".join(rows) + "\n\n" + sources
+
+
+def positions_table(positions, equity, stops, stops_error) -> str:
+    rows = [
+        "| Symbol | Shares | Value | % of equity | P&L | Today | Stop | To stop |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for p in positions:
+        value, price = float(p["market_value"]), float(p["current_price"])
+        if stops is None:
+            stop = "unavailable |"
+        elif p["symbol"] in stops:
+            level = stops[p["symbol"]]
+            stop = f"${level:,.2f} | {(level / price - 1) * 100:+.1f}%"
+        else:
+            stop = "none | NO STOP"
+        rows.append(
+            f"| {p['symbol']} | {float(p['qty']):g} | ${value:,.2f} | "
+            f"{value / equity * 100:.1f}% | {float(p['unrealized_plpc']) * 100:+.1f}% | "
+            f"{pct(float(p['change_today']) * 100)} | {stop} |"
+        )
+    if not positions:
+        rows.append("| none | | | | | | | |")
+    note = f"\n\nStops unavailable: {stops_error}." if stops_error else ""
+    return "\n".join(rows) + note
+
+
+def trades_table(trades) -> str:
+    if not trades:
+        return "No trades today."
+    rows = ["| Time | Side | Shares | Symbol | Price | Rule |", "|---|---|---|---|---|---|"]
+    for t in trades:
+        rows.append(
+            f"| {datetime.fromisoformat(t['timestamp']):%H:%M} | {t['side'].upper()} | "
+            f"{t['qty']} | {t['symbol']} | ${float(t['entry_price']):,.2f} | "
+            f"{t.get('rule') or 'not recorded'} |"
+        )
+    return "\n".join(rows)
+
+
+# --- Comment ---
+
+def comment(numbers: str) -> str:
+    """2-3 sentences from GPT-4o on the numbers above, or why it is missing."""
+    prompt = (
+        "These are today's numbers for a paper-trading robot, written by code:\n\n"
+        f"{numbers}\n\n"
+        "Write a 2-3 sentences comment on them. Use only these numbers; add no new "
+        "figures, forecasts or advice. Point out positions without a stop if any."
+    )
+    try:
+        response = client.chat.completions.create(
+            model=SUMMARY_MODEL,
+            reasoning_effort="none",
+            temperature=OPENAI_TEMPERATURE,
+            messages=[
+                {"role": "system", "content": "You comment briefly and factually on trading numbers."},
+                {"role": "user", "content": prompt},
+            ],
+            max_completion_tokens=200,
+        )
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        logger.error(f"Daily summary comment failed: {e}")
+        return f"Comment unavailable: {e}"
+
+
+# --- Entry point ---
+
+def run_daily_summary(now: datetime | None = None, summaries_dir: str = SUMMARIES_DIR) -> str | None:
+    """Write summaries/YYYY-MM-DD.md, numbers first; return its path, or None if it cannot be saved."""
+    now = now or datetime.now(NEW_YORK)
+    stamp = now.strftime("%Y-%m-%d %H:%M ET")
+    logger.info("Generating daily summary...")
+
+    account = get_account()
+    positions = get_positions()
+    history, history_error = fetch("equity history", equity_history)
+    spy, spy_error = fetch("SPY closes", spy_closes)
+    stops, stops_error = fetch("open orders", open_stops)
+
+    numbers = (
+        f"{overview(now, account, history, history_error, spy, spy_error)}\n\n"
+        f"## Positions (Alpaca positions; stops from Alpaca open orders, {stamp})\n\n"
+        f"{positions_table(positions, float(account['equity']), stops, stops_error)}\n\n"
+        f"## Today's trades (trades.json)\n\n"
+        f"{trades_table(todays_trades(now.date()))}"
+    )
+    text = (
+        f"# Daily Summary — {now:%Y-%m-%d}\n\n{numbers}\n\n"
+        f"## Comment\n\n{comment(numbers)}\n"
+    )
+
+    filepath = os.path.join(summaries_dir, f"{now:%Y-%m-%d}.md")
     try:
         with open(filepath, "w") as f:
-            f.write(full_summary)
+            f.write(text)
         logger.info(f"✅ Daily summary saved: {filepath}")
         return filepath
     except Exception as e:
         logger.error(f"Failed to save summary: {e}")
         return None
-
-
-def run_daily_summary(portfolio_snapshot: dict) -> str:
-    """
-    Main entry point: collect trades, generate summary, save to file.
-
-    Args:
-        portfolio_snapshot: Current account state
-
-    Returns:
-        Path to saved summary file, or None if failed
-    """
-    logger.info("Generating daily summary...")
-
-    trades = get_todays_trades()
-    logger.info(f"Found {len(trades)} trades from today")
-
-    summary_text = generate_summary(trades, portfolio_snapshot)
-    filepath = save_summary(summary_text, portfolio_snapshot=portfolio_snapshot)
-
-    return filepath
